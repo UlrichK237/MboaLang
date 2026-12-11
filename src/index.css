@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-target: "Charis SIL", Georgia, serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --background: #fbf9f5;
+  --foreground: #1c1917;
+  --card: #f5f1ea;
+  --card-foreground: #1c1917;
+  --primary: #1b4332;
+  --primary-foreground: #fbf9f5;
+  --secondary: #ebe4d8;
+  --secondary-foreground: #1c1917;
+  --muted: #f0ebe2;
+  --muted-foreground: #57534e;
+  --accent: #e6dfd3;
+  --accent-foreground: #1c1917;
+  --destructive: #991b1b;
+  --destructive-foreground: #fbf9f5;
+  --border: #dfd6c7;
+  --input: #d6cbb9;
+  --ring: #1b4332;
+}
+
+.dark {
+  --background: #121110;
+  --foreground: #f5f2eb;
+  --card: #1c1a17;
+  --card-foreground: #f5f2eb;
+  --primary: #52b788;
+  --primary-foreground: #0f1713;
+  --secondary: #26231f;
+  --secondary-foreground: #f5f2eb;
+  --muted: #211f1b;
+  --muted-foreground: #b8b0a4;
+  --accent: #2a2621;
+  --accent-foreground: #f5f2eb;
+  --destructive: #f87171;
+  --destructive-foreground: #121110;
+  --border: #302b24;
+  --input: #3b352d;
+  --ring: #52b788;
+}
+
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-target {
+  font-family: var(--font-target);
+  font-feature-settings: "kern" 1, "mark" 1, "mkmk" 1;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

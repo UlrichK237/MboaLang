@@ -1,0 +1,205 @@
+import {
+  BookOpen,
+  Home,
+  Info,
+  LogIn,
+  Moon,
+  PenSquare,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
+import React from 'react';
+import {Link, NavLink} from 'react-router-dom';
+import {Button} from '@/src/components/ui/button';
+import {useAuth} from '@/src/hooks/useAuth';
+import {useOnlineStatus} from '@/src/hooks/useOnlineStatus';
+import type {ThemeMode} from '@/src/hooks/useTheme';
+import {useI18n} from '@/src/i18n';
+import {cn} from '@/src/lib/utils';
+
+interface LayoutShellProps {
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  children: React.ReactNode;
+}
+
+export function LayoutShell({
+  theme,
+  onToggleTheme,
+  children,
+}: LayoutShellProps) {
+  const {t, toggleLocale} = useI18n();
+  const isOnline = useOnlineStatus();
+  const {userId, globalRole} = useAuth();
+
+  const navLinkClass = ({isActive}: {isActive: boolean}) =>
+    cn(
+      'whitespace-nowrap shrink-0 border-b-2 py-1 text-sm font-medium transition-colors duration-150',
+      isActive
+        ? 'border-primary text-foreground'
+        : 'border-transparent text-muted-foreground hover:text-foreground',
+    );
+
+  const mobileTabClass = ({isActive}: {isActive: boolean}) =>
+    cn(
+      'flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
+      isActive ? 'text-primary' : 'text-muted-foreground',
+    );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Aller au contenu principal
+      </a>
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="font-display whitespace-nowrap shrink-0 rounded-sm text-xl font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t.brand}
+          </Link>
+
+          <nav
+            aria-label="Navigation principale"
+            className="hidden items-center gap-6 md:flex"
+          >
+            <NavLink to="/" end className={navLinkClass}>
+              {t.nav.home}
+            </NavLink>
+            <NavLink to="/dictionnaire" className={navLinkClass}>
+              {t.nav.dictionary}
+            </NavLink>
+            <NavLink to="/contribuer" className={navLinkClass}>
+              {t.nav.contribute}
+            </NavLink>
+            <NavLink to="/saisie-rapide" className={navLinkClass}>
+              {t.nav.quickEntry}
+            </NavLink>
+            {(globalRole === 'moderator' || globalRole === 'admin') && (
+              <NavLink to="/moderation" className={navLinkClass}>
+                {t.nav.moderation}
+              </NavLink>
+            )}
+            <NavLink to="/a-propos" className={navLinkClass}>
+              {t.nav.about}
+            </NavLink>
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            <Link to="/connexion">
+              <Button variant={userId ? 'secondary' : 'default'} size="sm">
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>{userId ? globalRole : t.nav.login}</span>
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {!isOnline && (
+        <div
+          role="status"
+          className="border-b border-border bg-secondary px-4 py-2 text-center text-xs font-medium text-secondary-foreground"
+        >
+          <span className="inline-flex items-center gap-2">
+            <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.home.offlineBanner}
+          </span>
+        </div>
+      )}
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-8 outline-none sm:px-6 md:pb-12"
+      >
+        {children}
+      </main>
+
+      <footer className="hidden border-t border-border bg-background py-6 md:block">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>{t.footer.notice}</span>
+            <span aria-hidden="true">·</span>
+            <span>{t.footer.license}</span>
+            <span aria-hidden="true">·</span>
+            <Link to="/import" className="underline hover:text-foreground">
+              {t.nav.bulkImport}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/moderation" className="underline hover:text-foreground">
+              {t.nav.moderation}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/admin" className="underline hover:text-foreground">
+              {t.nav.admin}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/typo-test" className="underline hover:text-foreground">
+              {t.nav.typoTest}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/legal" className="underline hover:text-foreground">
+              {t.nav.legal}
+            </Link>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {theme === 'dark'
+                  ? t.actions.toggleThemeLight
+                  : t.actions.toggleThemeDark}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="min-h-[36px] rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            >
+              {t.actions.switchLang}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <nav
+        aria-label="Navigation mobile"
+        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-5 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+      >
+        <NavLink to="/" end className={mobileTabClass}>
+          <Home className="h-4 w-4" aria-hidden="true" />
+          <span>{t.nav.home}</span>
+        </NavLink>
+        <NavLink to="/dictionnaire" className={mobileTabClass}>
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          <span>Dico</span>
+        </NavLink>
+        <NavLink to="/saisie-rapide" className={mobileTabClass}>
+          <PenSquare className="h-4 w-4" aria-hidden="true" />
+          <span>Saisie</span>
+        </NavLink>
+        <NavLink to="/a-propos" className={mobileTabClass}>
+          <Info className="h-4 w-4" aria-hidden="true" />
+          <span>{t.nav.about}</span>
+        </NavLink>
+        <NavLink to="/connexion" className={mobileTabClass}>
+          <LogIn className="h-4 w-4" aria-hidden="true" />
+          <span>{userId ? globalRole : 'Compte'}</span>
+        </NavLink>
+      </nav>
+    </div>
+  );
+}
