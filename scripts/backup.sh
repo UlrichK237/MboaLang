@@ -2,8 +2,9 @@
 set -euo pipefail
 
 # Script de sauvegarde en une commande :
-# 1) Dump Postgres via SUPABASE_DB_URL (Session pooler port 5432 IPv4)
-# 2) Export des buckets audio-pending et audio-validated
+# 1) Dump Postgres en 3 fichiers ordonnés (roles.sql, schema.sql, data.sql) via SUPABASE_DB_URL (Session pooler port 5432 IPv4)
+# 2) Vérification obligatoire que data.sql contient "COPY public.entries"
+# 3) Export des buckets audio-pending et audio-validated
 # IMPORTANT : ne jamais commiter ./backups/ (contient des e-mails utilisateurs).
 
 if [ -f ".env" ]; then
@@ -21,13 +22,22 @@ TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT_DIR="backups/mboalang-${TIMESTAMP}"
 mkdir -p "${OUT_DIR}/storage/audio-pending" "${OUT_DIR}/storage/audio-validated"
 
-echo "[1/3] Sauvegarde de la base Postgres (Session pooler port 5432)..."
+echo "[1/3] Sauvegarde de la base Postgres en 3 étapes (roles.sql -> schema.sql -> data.sql)..."
 if command -v supabase >/dev/null 2>&1; then
-  supabase db dump --db-url "${SUPABASE_DB_URL}" -f "${OUT_DIR}/database.sql"
-elif command -v pg_dump >/dev/null 2>&1; then
-  pg_dump "${SUPABASE_DB_URL}" --no-owner --no-privileges -f "${OUT_DIR}/database.sql"
+  supabase db dump --db-url "${SUPABASE_DB_URL}" --role-only -f "${OUT_DIR}/roles.sql"
+  supabase db dump --db-url "${SUPABASE_DB_URL}" -f "${OUT_DIR}/schema.sql"
+  supabase db dump --db-url "${SUPABASE_DB_URL}" --data-only --use-copy -f "${OUT_DIR}/data.sql"
+elif command -v pg_dump >/dev/null 2>&1 && command -v pg_dumpall >/dev/null 2>&1; then
+  pg_dumpall --roles-only --no-role-passwords --dbname="${SUPABASE_DB_URL}" -f "${OUT_DIR}/roles.sql"
+  pg_dump "${SUPABASE_DB_URL}" --schema-only --no-owner --no-privileges -f "${OUT_DIR}/schema.sql"
+  pg_dump "${SUPABASE_DB_URL}" --data-only --no-owner --no-privileges -f "${OUT_DIR}/data.sql"
 else
-  echo "Erreur : installez la CLI supabase ou pg_dump pour exécuter la sauvegarde SQL." >&2
+  echo "Erreur : installez la CLI supabase (ou pg_dump + pg_dumpall) pour exécuter la sauvegarde SQL." >&2
+  exit 1
+fi
+
+if ! grep -q "COPY public\.entries" "${OUT_DIR}/data.sql"; then
+  echo "Erreur : ${OUT_DIR}/data.sql ne contient pas \"COPY public.entries\". Sauvegarde interrompue." >&2
   exit 1
 fi
 

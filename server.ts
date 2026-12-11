@@ -1,9 +1,14 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import helmet from 'helmet';
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {extensionForMime, validateAudioUploadPayload} from './server/audio';
+import {
+  CONSENT_VERSION,
+  extensionForMime,
+  validateAudioUploadPayload,
+} from './server/audio';
 import {executeBulkImport} from './server/import';
 import {
   executeAudioModeration,
@@ -59,9 +64,154 @@ async function resolveEntryAndLanguage(entryId: string): Promise<{
   return {entry, language};
 }
 
+export interface ProcessAudioUploadParams {
+  userClient: NonNullable<Express.Request['supabase']>;
+  serviceClientFactory?: () => ReturnType<typeof createPrivilegedServiceClient>;
+  actorId: string;
+  roleCtx: {
+    userId: string;
+    globalRole: NonNullable<Express.Request['auth']>['globalRole'];
+    memberships: NonNullable<Express.Request['auth']>['memberships'];
+  };
+  rawMeta: unknown;
+  audioBuffer: Buffer;
+}
+
+export async function processAudioUpload(
+  params: ProcessAudioUploadParams,
+): Promise<{statusCode: number; payload: Record<string, unknown>}> {
+  const {userClient, actorId, roleCtx, rawMeta, audioBuffer} = params;
+  const serviceClientFactory =
+    params.serviceClientFactory ??
+    (() => createPrivilegedServiceClient('audio-upload'));
+
+  if (
+    !rawMeta ||
+    typeof rawMeta !== 'object' ||
+    (rawMeta as {speaker_consent_confirmed?: unknown})
+      .speaker_consent_confirmed !== true
+  ) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: 'La confirmation explicite du consentement du locuteur est obligatoire.',
+      },
+    };
+  }
+
+  let validated;
+  try {
+    validated = validateAudioUploadPayload(rawMeta, audioBuffer);
+  } catch (err) {
+    return {
+      statusCode: 400,
+      payload: {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Données audio non conformes.',
+      },
+    };
+  }
+
+  // Contrôle d'autorisation par RLS via req.supabase
+  const {data: entryRow, error: entryErr} = await userClient
+    .from('entries')
+    .select('id, language_id')
+    .eq('id', validated.entry_id)
+    .maybeSingle();
+
+  if (entryErr || !entryRow) {
+    return {
+      statusCode: 404,
+      payload: {error: 'Entrée lexicale introuvable ou inaccessible.'},
+    };
+  }
+
+  const publishDirectly =
+    Boolean((rawMeta as {publish_directly?: boolean}).publish_directly) &&
+    isLanguageStaff(roleCtx, entryRow.language_id, ['moderator', 'steward']);
+
+  const bucket: AudioBucket = publishDirectly
+    ? 'audio-validated'
+    : 'audio-pending';
+  const status: AudioStatus = publishDirectly ? 'validated' : 'pending';
+  const ext = extensionForMime(validated.mime_type);
+  const storagePath = `${entryRow.language_id}/${validated.entry_id}/${crypto.randomUUID()}.${ext}`;
+
+  const serviceStorage = serviceClientFactory();
+  const {error: uploadErr} = await serviceStorage.storage
+    .from(bucket)
+    .upload(storagePath, audioBuffer, {
+      contentType: validated.mime_type.split(';')[0].trim(),
+      upsert: false,
+    });
+
+  if (uploadErr) {
+    return {
+      statusCode: 500,
+      payload: {error: 'Échec du téléversement audio.'},
+    };
+  }
+
+  const serverConsentAt = new Date().toISOString();
+  const serverConsentVersion = CONSENT_VERSION;
+
+  try {
+    const {data: recording, error: insertErr} = await userClient
+      .from('audio_recordings')
+      .insert({
+        entry_id: validated.entry_id,
+        bucket_name: bucket,
+        storage_path: storagePath,
+        speaker_name: validated.speaker_name ?? null,
+        duration_ms: validated.duration_ms,
+        file_size_bytes: validated.file_size_bytes,
+        mime_type: validated.mime_type,
+        consent_given: true,
+        consent_at: serverConsentAt,
+        consent_version: serverConsentVersion,
+        speaker_consent_confirmed: true,
+        status,
+        created_by: actorId,
+      })
+      .select('*')
+      .single();
+
+    if (insertErr || !recording) {
+      await serviceStorage.storage
+        .from(bucket)
+        .remove([storagePath])
+        .catch(() => undefined);
+      return {
+        statusCode: 500,
+        payload: {error: 'Impossible d’enregistrer les métadonnées audio.'},
+      };
+    }
+
+    return {
+      statusCode: 201,
+      payload: {recording},
+    };
+  } catch (err) {
+    await serviceStorage.storage
+      .from(bucket)
+      .remove([storagePath])
+      .catch(() => undefined);
+    throw err;
+  }
+}
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
+  // En-têtes de sécurité HTTP (CSP et COEP désactivés pour préserver Vite HMR, Google Fonts, Supabase Storage et audio blob:)
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
 
   const apiReadLimiter = createRateLimitMiddleware({
     prefix: 'api-read',
@@ -111,88 +261,19 @@ export function createApp() {
         ? req.body
         : Buffer.alloc(0);
 
-      let validated;
       try {
-        validated = validateAudioUploadPayload(decodedMeta, bodyBuffer);
-      } catch (err) {
-        res.status(400).json({
-          error:
-            err instanceof Error
-              ? err.message
-              : 'Données audio non conformes.',
+        const result = await processAudioUpload({
+          userClient: req.supabase,
+          actorId: req.auth.user.id,
+          roleCtx: {
+            userId: req.auth.user.id,
+            globalRole: req.auth.globalRole,
+            memberships: req.auth.memberships,
+          },
+          rawMeta: decodedMeta,
+          audioBuffer: bodyBuffer,
         });
-        return;
-      }
-
-      try {
-        const {data: entryRow, error: entryErr} = await req.supabase
-          .from('entries')
-          .select('id, language_id')
-          .eq('id', validated.entry_id)
-          .maybeSingle();
-
-        if (entryErr || !entryRow) {
-          res.status(404).json({error: 'Entrée lexicale introuvable ou inaccessible.'});
-          return;
-        }
-
-        const publishDirectly =
-          Boolean((decodedMeta as {publish_directly?: boolean}).publish_directly) &&
-          isLanguageStaff(
-            {
-              userId: req.auth.user.id,
-              globalRole: req.auth.globalRole,
-              memberships: req.auth.memberships,
-            },
-            entryRow.language_id,
-            ['moderator', 'steward'],
-          );
-
-        const bucket: AudioBucket = publishDirectly
-          ? 'audio-validated'
-          : 'audio-pending';
-        const status: AudioStatus = publishDirectly ? 'validated' : 'pending';
-        const ext = extensionForMime(validated.mime_type);
-        const storagePath = `${entryRow.language_id}/${validated.entry_id}/${crypto.randomUUID()}.${ext}`;
-
-        const {error: uploadErr} = await req.supabase.storage
-          .from(bucket)
-          .upload(storagePath, bodyBuffer, {
-            contentType: validated.mime_type.split(';')[0].trim(),
-            upsert: false,
-          });
-
-        if (uploadErr) {
-          res.status(500).json({error: 'Échec du téléversement audio.'});
-          return;
-        }
-
-        const {data: recording, error: insertErr} = await req.supabase
-          .from('audio_recordings')
-          .insert({
-            entry_id: validated.entry_id,
-            bucket_name: bucket,
-            storage_path: storagePath,
-            speaker_name: validated.speaker_name ?? null,
-            duration_ms: validated.duration_ms,
-            file_size_bytes: validated.file_size_bytes,
-            mime_type: validated.mime_type,
-            consent_given: true,
-            consent_at: validated.consent_at,
-            consent_version: validated.consent_version,
-            speaker_consent_confirmed: true,
-            status,
-            created_by: req.auth.user.id,
-          })
-          .select('*')
-          .single();
-
-        if (insertErr || !recording) {
-          res.status(500).json({error: 'Impossible d’enregistrer les métadonnées audio.'});
-          return;
-        }
-
-        res.status(201).json({recording});
+        res.status(result.statusCode).json(result.payload);
       } catch {
         res.status(500).json({error: 'Erreur serveur lors de l’envoi audio.'});
       }

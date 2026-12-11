@@ -7,6 +7,7 @@ export const PRIVILEGED_OPERATIONS = [
   'signed-pending-audio-url',
   'promote-audio-bucket',
   'rate-limit',
+  'audio-upload',
 ] as const;
 
 export type PrivilegedOperation = (typeof PRIVILEGED_OPERATIONS)[number];

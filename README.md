@@ -43,7 +43,7 @@
 | `APP_URL` | Serveur | URL publique de l’application |
 | `VITE_SUPABASE_URL` | Client & Serveur | URL du projet Supabase (`https://<ref>.supabase.co`) |
 | `VITE_SUPABASE_ANON_KEY` | Client & Serveur | Clé publique anonyme (`anon`) Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Serveur uniquement** | Clé privilégiée confinée aux 4 opérations autorisées (`bulk-import`, `signed-pending-audio-url`, `promote-audio-bucket`, `rate-limit`). **Ne jamais préfixer par `VITE_`.** |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Serveur uniquement** | Clé privilégiée confinée aux 5 opérations autorisées (`bulk-import`, `signed-pending-audio-url`, `promote-audio-bucket`, `rate-limit`, `audio-upload`). **Ne jamais préfixer par `VITE_`.** |
 | `SUPABASE_DB_URL` | **Serveur / CI uniquement** | URL Postgres du **Session pooler (port 5432, IPv4)** pour `pg_dump` et GitHub Actions |
 | `UPSTASH_REDIS_REST_URL` | Serveur (optionnel) | URL REST Upstash Redis pour la limitation de débit |
 | `UPSTASH_REDIS_REST_TOKEN` | Serveur (optionnel) | Jeton REST Upstash Redis (sinon repli automatique sur la table Postgres `rate_limits`) |
@@ -57,11 +57,13 @@
    - `anon` public key → `VITE_SUPABASE_ANON_KEY`
    - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
    - **Connection string → Session pooler (port `5432`, IPv4)** → `SUPABASE_DB_URL`
-2. **Appliquer les 4 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
+2. **Appliquer les 6 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
    1. `supabase/migrations/202612100001_extensions_and_functions.sql`
    2. `supabase/migrations/202612100002_core_schema_and_triggers.sql`
    3. `supabase/migrations/202612100003_rls_policies_and_storage.sql`
    4. `supabase/migrations/202612100004_search_dictionary_rpc.sql`
+   5. `supabase/migrations/202612110001_fix_rls_and_privileges.sql`
+   6. `supabase/migrations/202612110002_nfc_extra_fields.sql`
 3. **Configurer l’authentification** dans *Authentication → Providers* :
    - Activer **Email** (avec confirmation par e-mail selon votre préférence).
    - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth et ajouter `<APP_URL>/connexion` dans les Redirect URLs autorisées).
@@ -104,9 +106,28 @@ Les projets Supabase sur plan gratuit sont **automatiquement mis en pause après
 npm run backup
 ```
 Le script `scripts/backup.sh` :
-1. Exécute `supabase db dump` (ou `pg_dump`) via `SUPABASE_DB_URL`.
+1. Exécute 3 dumps ordonnés via `SUPABASE_DB_URL` (`--role-only` → `roles.sql`, schéma seul → `schema.sql`, `--data-only --use-copy` → `data.sql`) et échoue si `data.sql` ne contient pas `COPY public.entries`.
 2. Exporte intégralement les buckets `audio-pending` et `audio-validated`.
 3. Produit une archive compressée dans `backups/` (dossier ignoré par Git).
+
+### Procédure de restauration (testée en environnement vierge)
+1. Extraire l’archive privée dans un répertoire temporaire :
+   ```bash
+   tar -xzf backups/mboalang-backup-<TIMESTAMP>.tar.gz -C /tmp/restore-mboalang
+   cd /tmp/restore-mboalang/mboalang-<TIMESTAMP>
+   ```
+2. Restaurer la base cible (Session pooler port `5432`, IPv4) dans l’ordre strict :
+   ```bash
+   psql "$TARGET_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f roles.sql
+   psql "$TARGET_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f schema.sql
+   psql "$TARGET_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f data.sql
+   ```
+   *(Sur un projet Supabase géré où les rôles système existent déjà, utilisez `--no-owner` ou ignorez les erreurs `role "..." already exists` sur `roles.sql` si vous restaurez vers un projet existant.)*
+3. Ré-importer les fichiers audio dans les buckets `audio-pending` (privé) et `audio-validated` (public) via la CLI Supabase (`supabase storage cp -r`) ou l’API Storage avec `SUPABASE_SERVICE_ROLE_KEY`.
+4. Valider les politiques RLS et les privilèges après restauration :
+   ```bash
+   psql "$TARGET_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test-rls.sql
+   ```
 
 ### Sauvegarde hebdomadaire automatisée
 Le workflow `.github/workflows/backup-weekly.yml` lance `scripts/backup.sh` chaque dimanche et dépose l’archive en **artefact privé GitHub Actions** (conservation 30 jours). **Ne commitez jamais les sauvegardes SQL dans un dépôt public**, car elles contiennent les adresses e-mail des utilisateurs.

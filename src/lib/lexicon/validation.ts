@@ -85,6 +85,6 @@ export const audioUploadMetadataSchema = z.object({
   speaker_consent_confirmed: z.literal(true, {
     message: 'La confirmation du consentement du locuteur est obligatoire',
   }),
-  consent_at: z.string().datetime(),
-  consent_version: z.string().min(1).max(32),
+  consent_at: z.string().datetime().optional(),
+  consent_version: z.string().min(1).max(32).optional(),
 });
