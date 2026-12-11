@@ -9,7 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import React from 'react';
-import {Link, NavLink} from 'react-router-dom';
+import {Link, NavLink, useLocation} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
 import {useAuth} from '@/src/hooks/useAuth';
 import {useOnlineStatus} from '@/src/hooks/useOnlineStatus';
@@ -23,6 +23,30 @@ interface LayoutShellProps {
   children: React.ReactNode;
 }
 
+const APP_ROUTES = [
+  '/contribuer',
+  '/saisie-rapide',
+  '/import',
+  '/moderation',
+  '/admin',
+];
+
+export const SHELL_PADDING_CLASS = 'px-4 sm:px-6 lg:px-8 xl:px-10';
+
+export function getShellContainerMaxWidthClass(pathname: string): string {
+  if (pathname === '/connexion' || pathname.startsWith('/connexion/')) {
+    return 'max-w-[1600px]';
+  }
+  if (
+    APP_ROUTES.some(
+      (route) => pathname === route || pathname.startsWith(`${route}/`),
+    )
+  ) {
+    return 'max-w-[1920px]';
+  }
+  return 'max-w-[1760px]';
+}
+
 export function LayoutShell({
   theme,
   onToggleTheme,
@@ -31,6 +55,14 @@ export function LayoutShell({
   const {t, toggleLocale} = useI18n();
   const isOnline = useOnlineStatus();
   const {userId, globalRole} = useAuth();
+  const {pathname} = useLocation();
+
+  const containerMaxWidth = getShellContainerMaxWidthClass(pathname);
+  const containerClass = cn(
+    'mx-auto w-full',
+    containerMaxWidth,
+    SHELL_PADDING_CLASS,
+  );
 
   const navLinkClass = ({isActive}: {isActive: boolean}) =>
     cn(
@@ -55,7 +87,12 @@ export function LayoutShell({
         Aller au contenu principal
       </a>
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+        <div
+          className={cn(
+            containerClass,
+            'flex h-14 items-center justify-between gap-8',
+          )}
+        >
           <Link
             to="/"
             className="font-display whitespace-nowrap shrink-0 rounded-sm text-xl font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -103,25 +140,32 @@ export function LayoutShell({
       {!isOnline && (
         <div
           role="status"
-          className="border-b border-border bg-secondary px-4 py-2 text-center text-xs font-medium text-secondary-foreground"
+          className="border-b border-border bg-secondary py-2 text-center text-xs font-medium text-secondary-foreground"
         >
-          <span className="inline-flex items-center gap-2">
-            <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-            {t.home.offlineBanner}
-          </span>
+          <div className={containerClass}>
+            <span className="inline-flex items-center gap-2">
+              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.home.offlineBanner}
+            </span>
+          </div>
         </div>
       )}
 
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-8 outline-none sm:px-6 md:pb-12"
+        className={cn(containerClass, 'flex-1 pb-20 pt-8 outline-none md:pb-12')}
       >
         {children}
       </main>
 
       <footer className="hidden border-t border-border bg-background py-6 md:block">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-muted-foreground">
+        <div
+          className={cn(
+            containerClass,
+            'flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground',
+          )}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span>{t.footer.notice}</span>
             <span aria-hidden="true">·</span>

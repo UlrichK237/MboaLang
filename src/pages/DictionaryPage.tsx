@@ -441,7 +441,7 @@ export function DictionaryPage() {
           )}
         </div>
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {results.map((entry) => {
             const validatedAudioCount = entry.audio_recordings.filter(
               (a) => a.status === 'validated',
@@ -459,7 +459,7 @@ export function DictionaryPage() {
               <Link
                 key={entry.id}
                 to={`/entry/${entry.id}`}
-                className="block p-5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+                className="block rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <div className="flex flex-wrap items-baseline gap-3">

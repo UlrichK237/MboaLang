@@ -283,7 +283,7 @@ export function ContributePage() {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr
@@ -295,7 +295,7 @@ export function ContributePage() {
             ? 'Proposer un mot ou une prononciation'
             : 'Submit a word or pronunciation'}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {isFr
             ? 'Toutes les propositions sont placées en attente de validation avant publication publique. Les audios requièrent le consentement explicite du locuteur.'
             : 'All submissions enter the moderation queue before public release. Audio recordings require explicit speaker consent.'}
@@ -324,7 +324,11 @@ export function ContributePage() {
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="space-y-6 lg:col-span-8"
+        >
         {selectedLanguage && (
           <SpecialCharBar
             characters={selectedLanguage.special_chars}
@@ -584,6 +588,46 @@ export function ContributePage() {
           </span>
         </Button>
       </form>
+
+      <aside className="space-y-6 lg:col-span-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-xl">
+              {isFr ? 'Repères de collecte' : 'Fieldwork guidelines'}
+            </CardTitle>
+            <CardDescription>
+              {isFr
+                ? 'Chaque fiche passe en modération avant d’être publiée dans le dictionnaire.'
+                : 'Each entry enters moderation review before appearing in the public dictionary.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              {isFr
+                ? 'Utilisez la barre de caractères spéciaux pour saisir les voyelles et tons exacts (normalisation Unicode NFC automatique).'
+                : 'Use the special character bar for exact vowels and tones (automatic Unicode NFC normalization).'}
+            </p>
+            <p>
+              {isFr
+                ? 'Les enregistrements audio sont limités à 30 s et 1 Mo, stockés en bucket privé tant qu’un modérateur ne les a pas validés.'
+                : 'Audio clips are limited to 30s and 1 MB, stored privately until approved by a moderator.'}
+            </p>
+            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+              <Link to="/dictionnaire">
+                <Button variant="outline" size="sm">
+                  {isFr ? 'Voir le dictionnaire' : 'Browse dictionary'}
+                </Button>
+              </Link>
+              <Link to="/typo-test">
+                <Button variant="ghost" size="sm">
+                  {isFr ? 'Test typographique' : 'Typography test'}
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </aside>
+      </div>
     </div>
   );
 }

@@ -470,23 +470,59 @@ export function QuickEntryPage() {
 
   if (!canDirectQuickEntry) {
     return (
-      <div className="mx-auto max-w-xl space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-display text-2xl">
-              Accès réservé à la saisie rapide
-            </CardTitle>
-            <CardDescription>
-              La numérisation directe du cahier est réservée aux administrateurs,
-              stewards ou modérateurs de langue.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Link to="/connexion">
-              <Button>Changer de compte ou de rôle</Button>
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="space-y-8">
+        <section className="border-b border-border pb-5">
+          <p className="text-xs font-medium text-muted-foreground">
+            Poste de numérisation · Saisie rapide
+          </p>
+          <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Saisie rapide du cahier
+          </h1>
+        </section>
+
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-6">
+            <Card className="w-full max-w-xl">
+              <CardHeader>
+                <CardTitle className="font-display text-2xl">
+                  Accès réservé à la saisie rapide
+                </CardTitle>
+                <CardDescription>
+                  La numérisation directe du cahier est réservée aux
+                  administrateurs, stewards ou modérateurs de langue.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-3">
+                <Link to="/connexion">
+                  <Button>Changer de compte ou de rôle</Button>
+                </Link>
+                <Link to="/contribuer">
+                  <Button variant="outline">Proposer en file modérée</Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="lg:col-span-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-display text-xl">
+                  Autres parcours disponibles
+                </CardTitle>
+                <CardDescription>
+                  Les contributeurs peuvent soumettre de nouvelles fiches via le
+                  formulaire communautaire soumis à validation.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm text-muted-foreground">
+                <p>
+                  En mode aperçu local, rendez-vous sur Connexion pour basculer
+                  votre rôle de test vers « moderator » ou « admin ».
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     );
   }
@@ -563,11 +599,11 @@ export function QuickEntryPage() {
         onInsert={handleInsertSpecialChar}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Formulaire principal compact */}
         <form
           onSubmit={(e) => void handleSaveAndNext(e)}
-          className="space-y-5 lg:col-span-2"
+          className="space-y-5 lg:col-span-8"
         >
           <Card>
             <CardContent className="space-y-5 pt-6">
@@ -1027,7 +1063,7 @@ export function QuickEntryPage() {
         </form>
 
         {/* Colonne latérale : Outbox IndexedDB & Export CSV/JSON */}
-        <div className="space-y-6">
+        <div className="space-y-6 lg:col-span-4">
           <Card>
             <CardHeader>
               <CardTitle className="font-display text-xl">
