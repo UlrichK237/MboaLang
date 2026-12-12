@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Download,
   Plus,
   RefreshCw,
@@ -91,6 +92,7 @@ type ActiveTargetField =
 
 const DRAFT_KEY = 'quick-entry-current-draft';
 const LAST_CATEGORY_PREFIX = 'mboalang-last-category-';
+const MORE_FIELDS_STORAGE_KEY = 'mboalang-quick-entry-more-fields';
 
 function createEmptyDraft(
   languageId: string,
@@ -139,6 +141,28 @@ export function QuickEntryPage() {
   const [pendingAudio, setPendingAudio] =
     useState<PendingAudioAttachment | null>(null);
   const [audioResetToken, setAudioResetToken] = useState(0);
+  const [showMoreFields, setShowMoreFields] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(MORE_FIELDS_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleMoreFields = useCallback(() => {
+    setShowMoreFields((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(MORE_FIELDS_STORAGE_KEY, String(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const [activeField, setActiveField] = useState<ActiveTargetField>({
     kind: 'headword',
@@ -248,8 +272,10 @@ export function QuickEntryPage() {
   }, [draft.headword, existingEntries, selectedLanguage]);
 
   const activeFieldLabel = useMemo(() => {
-    if (activeField.kind === 'headword') return 'Lemme';
-    if (activeField.kind === 'ipa') return 'API';
+    if (activeField.kind === 'headword') return 'Mot';
+    if (activeField.kind === 'ipa') {
+      return 'Prononciation (alphabet phonétique)';
+    }
     if (activeField.kind === 'form') {
       return `Forme liée ${activeField.index + 1}`;
     }
@@ -662,7 +688,7 @@ export function QuickEntryPage() {
                     className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
                   >
                     <option value="word">Mot</option>
-                    <option value="phrase">Locution</option>
+                    <option value="phrase">Expression courte</option>
                     <option value="expression">Expression</option>
                     <option value="proverb">Proverbe</option>
                   </select>
@@ -688,10 +714,10 @@ export function QuickEntryPage() {
                 </div>
               </div>
 
-              {/* Lemme vedette */}
+              {/* 1. Mot dans la langue cible */}
               <div className="space-y-1.5">
                 <Label htmlFor="qe-headword">
-                  Lemme dans la langue cible *
+                  Mot dans la langue cible *
                 </Label>
                 <Input
                   id="qe-headword"
@@ -710,7 +736,7 @@ export function QuickEntryPage() {
                     setDraft((prev) => ({...prev, headword: e.target.value}))
                   }
                   placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
-                  className="font-target text-xl font-bold"
+                  className="font-target min-h-[48px] text-xl font-bold"
                   autoFocus
                 />
 
@@ -744,302 +770,476 @@ export function QuickEntryPage() {
                 )}
               </div>
 
-              {/* API, Notes tonales, Variante */}
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-ipa">API (optionnel)</Label>
-                  <Input
-                    id="qe-ipa"
-                    value={draft.ipa}
-                    onFocus={(e) => {
-                      activeInputRef.current = e.currentTarget;
-                      setActiveField({kind: 'ipa'});
-                    }}
-                    onChange={(e) =>
-                      setDraft((prev) => ({...prev, ipa: e.target.value}))
-                    }
-                    className="font-target"
-                    placeholder="[...]"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-tones">Notes tonales</Label>
-                  <Input
-                    id="qe-tones"
-                    value={draft.toneNotes}
-                    onChange={(e) =>
-                      setDraft((prev) => ({...prev, toneNotes: e.target.value}))
-                    }
-                    placeholder="Ex. ton haut-bas"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-variant">Variante / village</Label>
-                  <Input
-                    id="qe-variant"
-                    value={draft.variant}
-                    onChange={(e) =>
-                      setDraft((prev) => ({...prev, variant: e.target.value}))
-                    }
-                    placeholder="Optionnel"
-                  />
-                </div>
-              </div>
-
-              {/* Formes liées (jsonb forms) */}
-              <div className="space-y-2 border-t border-border pt-4">
-                <div className="flex items-center justify-between">
-                  <Label>Formes liées (pluriel, conjugaison...)</Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        forms: [...prev.forms, {label: '', form: ''}],
-                      }))
-                    }
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Ajouter une forme</span>
-                  </Button>
-                </div>
-
-                {draft.forms.map((f, idx) => (
-                  <div key={idx} className="grid gap-2 sm:grid-cols-5">
-                    <Input
-                      className="sm:col-span-2"
-                      placeholder="Étiquette (ex. pluriel)"
-                      value={f.label}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          forms: prev.forms.map((item, i) =>
-                            i === idx ? {...item, label: e.target.value} : item,
-                          ),
-                        }))
-                      }
-                    />
-                    <Input
-                      className="font-target sm:col-span-2"
-                      placeholder="Forme en langue cible"
-                      value={f.form}
-                      onFocus={(e) => {
-                        activeInputRef.current = e.currentTarget;
-                        setActiveField({kind: 'form', index: idx});
-                      }}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          forms: prev.forms.map((item, i) =>
-                            i === idx ? {...item, form: e.target.value} : item,
-                          ),
-                        }))
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label="Supprimer cette forme"
-                      onClick={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          forms: prev.forms.filter((_, i) => i !== idx),
-                        }))
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Sens ordonnés (part_of_speech + traductions + exemples) */}
-              <div className="space-y-4 border-t border-border pt-4">
-                <div className="flex items-center justify-between">
-                  <Label>Sens et traductions *</Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        senses: [
-                          ...prev.senses,
-                          {
-                            part_of_speech: '',
-                            translation_fr: '',
-                            translation_en: '',
-                            example_source: '',
-                            example_fr: '',
-                          },
-                        ],
-                      }))
-                    }
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Ajouter un sens</span>
-                  </Button>
-                </div>
-
-                {draft.senses.map((sense, idx) => (
-                  <div
-                    key={idx}
-                    className="space-y-3 rounded-lg border border-border bg-background p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                        Sens {idx + 1}
-                      </span>
-                      {draft.senses.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.filter((_, i) => i !== idx),
-                            }))
-                          }
-                          className="text-xs text-destructive hover:underline cursor-pointer"
-                        >
-                          Retirer ce sens
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1">
-                        <Label htmlFor={`pos-${idx}`}>Nature (cat. gram.)</Label>
-                        <Input
-                          id={`pos-${idx}`}
-                          value={sense.part_of_speech}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.map((s, i) =>
-                                i === idx
-                                  ? {...s, part_of_speech: e.target.value}
-                                  : s,
-                              ),
-                            }))
-                          }
-                          placeholder="nom, verbe..."
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label htmlFor={`tr-fr-${idx}`}>Traduction FR *</Label>
-                        <Input
-                          id={`tr-fr-${idx}`}
-                          value={sense.translation_fr}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.map((s, i) =>
-                                i === idx
-                                  ? {...s, translation_fr: e.target.value}
-                                  : s,
-                              ),
-                            }))
-                          }
-                          placeholder="Sens en français"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label htmlFor={`tr-en-${idx}`}>
-                          Traduction EN (opt.)
-                        </Label>
-                        <Input
-                          id={`tr-en-${idx}`}
-                          value={sense.translation_en}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.map((s, i) =>
-                                i === idx
-                                  ? {...s, translation_en: e.target.value}
-                                  : s,
-                              ),
-                            }))
-                          }
-                          placeholder="English gloss"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label htmlFor={`ex-src-${idx}`}>
-                          Exemple en langue cible
-                        </Label>
-                        <Input
-                          id={`ex-src-${idx}`}
-                          value={sense.example_source}
-                          onFocus={(e) => {
-                            activeInputRef.current = e.currentTarget;
-                            setActiveField({kind: 'example', index: idx});
-                          }}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.map((s, i) =>
-                                i === idx
-                                  ? {...s, example_source: e.target.value}
-                                  : s,
-                              ),
-                            }))
-                          }
-                          className="font-target"
-                          placeholder="Phrase d’exemple..."
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor={`ex-fr-${idx}`}>
-                          Traduction de l’exemple (FR)
-                        </Label>
-                        <Input
-                          id={`ex-fr-${idx}`}
-                          value={sense.example_fr}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: prev.senses.map((s, i) =>
-                                i === idx
-                                  ? {...s, example_fr: e.target.value}
-                                  : s,
-                              ),
-                            }))
-                          }
-                          placeholder="Traduction française..."
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
+              {/* 2. Traduction française essentielle */}
               <div className="space-y-1.5">
-                <Label htmlFor="qe-notes">Notes du cahier</Label>
+                <Label htmlFor="tr-fr-0">Traduction française *</Label>
                 <Input
-                  id="qe-notes"
-                  value={draft.notes}
+                  id="tr-fr-0"
+                  value={draft.senses[0]?.translation_fr ?? ''}
                   onChange={(e) =>
-                    setDraft((prev) => ({...prev, notes: e.target.value}))
+                    setDraft((prev) => ({
+                      ...prev,
+                      senses: prev.senses.map((s, i) =>
+                        i === 0 ? {...s, translation_fr: e.target.value} : s,
+                      ),
+                    }))
                   }
-                  placeholder="Page du cahier, contexte de collecte..."
+                  placeholder="Sens en français"
+                  className="min-h-[48px] text-base"
                 />
               </div>
 
+              {/* 3. Audio */}
               <AudioRecorderPanel
                 value={pendingAudio}
                 onChange={setPendingAudio}
                 resetToken={audioResetToken}
                 allowDirectPublish={canDirectQuickEntry}
               />
+
+              {/* Bouton "Plus de champs" mémorisé en local */}
+              <div className="space-y-4 border-t border-border pt-4">
+                <button
+                  type="button"
+                  id="qe-more-fields-toggle"
+                  aria-expanded={showMoreFields}
+                  aria-controls="qe-more-fields-panel"
+                  onClick={toggleMoreFields}
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-lg border border-border bg-background px-4 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+                >
+                  <span>Plus de champs</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      showMoreFields ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {showMoreFields && (
+                  <div
+                    id="qe-more-fields-panel"
+                    className="space-y-5 rounded-xl border border-border bg-background p-4"
+                  >
+                    {/* Prononciation (alphabet phonétique), Notes tonales, Variante */}
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="qe-ipa">
+                          Prononciation (alphabet phonétique)
+                        </Label>
+                        <Input
+                          id="qe-ipa"
+                          value={draft.ipa}
+                          onFocus={(e) => {
+                            activeInputRef.current = e.currentTarget;
+                            setActiveField({kind: 'ipa'});
+                          }}
+                          onChange={(e) =>
+                            setDraft((prev) => ({...prev, ipa: e.target.value}))
+                          }
+                          className="font-target"
+                          placeholder="[...]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="qe-tones">Notes tonales</Label>
+                        <Input
+                          id="qe-tones"
+                          value={draft.toneNotes}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              toneNotes: e.target.value,
+                            }))
+                          }
+                          placeholder="Ex. ton haut-bas"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="qe-variant">Variante ou village</Label>
+                        <Input
+                          id="qe-variant"
+                          value={draft.variant}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              variant: e.target.value,
+                            }))
+                          }
+                          placeholder="Optionnel"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Détails du sens principal (catégorie grammaticale, anglais, exemple) */}
+                    <div className="space-y-3 border-t border-border pt-4">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="pos-0">Catégorie grammaticale</Label>
+                          <Input
+                            id="pos-0"
+                            value={draft.senses[0]?.part_of_speech ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                senses: prev.senses.map((s, i) =>
+                                  i === 0
+                                    ? {...s, part_of_speech: e.target.value}
+                                    : s,
+                                ),
+                              }))
+                            }
+                            placeholder="nom, verbe..."
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="tr-en-0">
+                            Traduction anglaise (optionnel)
+                          </Label>
+                          <Input
+                            id="tr-en-0"
+                            value={draft.senses[0]?.translation_en ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                senses: prev.senses.map((s, i) =>
+                                  i === 0
+                                    ? {...s, translation_en: e.target.value}
+                                    : s,
+                                ),
+                              }))
+                            }
+                            placeholder="English gloss"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="ex-src-0">
+                            Exemple en langue cible
+                          </Label>
+                          <Input
+                            id="ex-src-0"
+                            value={draft.senses[0]?.example_source ?? ''}
+                            onFocus={(e) => {
+                              activeInputRef.current = e.currentTarget;
+                              setActiveField({kind: 'example', index: 0});
+                            }}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                senses: prev.senses.map((s, i) =>
+                                  i === 0
+                                    ? {...s, example_source: e.target.value}
+                                    : s,
+                                ),
+                              }))
+                            }
+                            className="font-target"
+                            placeholder="Phrase d’exemple..."
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="ex-fr-0">
+                            Traduction de l’exemple (FR)
+                          </Label>
+                          <Input
+                            id="ex-fr-0"
+                            value={draft.senses[0]?.example_fr ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                senses: prev.senses.map((s, i) =>
+                                  i === 0
+                                    ? {...s, example_fr: e.target.value}
+                                    : s,
+                                ),
+                              }))
+                            }
+                            placeholder="Traduction française..."
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Formes liées (jsonb forms) */}
+                    <div className="space-y-2 border-t border-border pt-4">
+                      <div className="flex items-center justify-between">
+                        <Label>Formes liées (pluriel, conjugaison...)</Label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              forms: [...prev.forms, {label: '', form: ''}],
+                            }))
+                          }
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Ajouter une forme</span>
+                        </Button>
+                      </div>
+
+                      {draft.forms.map((f, idx) => (
+                        <div key={idx} className="grid gap-2 sm:grid-cols-5">
+                          <Input
+                            className="sm:col-span-2"
+                            placeholder="Étiquette (ex. pluriel)"
+                            value={f.label}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                forms: prev.forms.map((item, i) =>
+                                  i === idx
+                                    ? {...item, label: e.target.value}
+                                    : item,
+                                ),
+                              }))
+                            }
+                          />
+                          <Input
+                            className="font-target sm:col-span-2"
+                            placeholder="Forme en langue cible"
+                            value={f.form}
+                            onFocus={(e) => {
+                              activeInputRef.current = e.currentTarget;
+                              setActiveField({kind: 'form', index: idx});
+                            }}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                forms: prev.forms.map((item, i) =>
+                                  i === idx
+                                    ? {...item, form: e.target.value}
+                                    : item,
+                                ),
+                              }))
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label="Supprimer cette forme"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                forms: prev.forms.filter((_, i) => i !== idx),
+                              }))
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Sens supplémentaires */}
+                    <div className="space-y-4 border-t border-border pt-4">
+                      <div className="flex items-center justify-between">
+                        <Label>Sens supplémentaires</Label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              senses: [
+                                ...prev.senses,
+                                {
+                                  part_of_speech: '',
+                                  translation_fr: '',
+                                  translation_en: '',
+                                  example_source: '',
+                                  example_fr: '',
+                                },
+                              ],
+                            }))
+                          }
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Ajouter un sens</span>
+                        </Button>
+                      </div>
+
+                      {draft.senses.slice(1).map((sense, sliceIdx) => {
+                        const idx = sliceIdx + 1;
+                        return (
+                          <div
+                            key={idx}
+                            className="space-y-3 rounded-lg border border-border bg-card p-4"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                                Sens {idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.filter(
+                                      (_, i) => i !== idx,
+                                    ),
+                                  }))
+                                }
+                                className="text-xs text-destructive hover:underline cursor-pointer"
+                              >
+                                Retirer ce sens
+                              </button>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-3">
+                              <div className="space-y-1">
+                                <Label htmlFor={`pos-${idx}`}>
+                                  Catégorie grammaticale
+                                </Label>
+                                <Input
+                                  id={`pos-${idx}`}
+                                  value={sense.part_of_speech}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      senses: prev.senses.map((s, i) =>
+                                        i === idx
+                                          ? {
+                                              ...s,
+                                              part_of_speech: e.target.value,
+                                            }
+                                          : s,
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="nom, verbe..."
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label htmlFor={`tr-fr-${idx}`}>
+                                  Traduction française *
+                                </Label>
+                                <Input
+                                  id={`tr-fr-${idx}`}
+                                  value={sense.translation_fr}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      senses: prev.senses.map((s, i) =>
+                                        i === idx
+                                          ? {
+                                              ...s,
+                                              translation_fr: e.target.value,
+                                            }
+                                          : s,
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Sens en français"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label htmlFor={`tr-en-${idx}`}>
+                                  Traduction anglaise
+                                </Label>
+                                <Input
+                                  id={`tr-en-${idx}`}
+                                  value={sense.translation_en}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      senses: prev.senses.map((s, i) =>
+                                        i === idx
+                                          ? {
+                                              ...s,
+                                              translation_en: e.target.value,
+                                            }
+                                          : s,
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="English gloss"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="space-y-1">
+                                <Label htmlFor={`ex-src-${idx}`}>
+                                  Exemple en langue cible
+                                </Label>
+                                <Input
+                                  id={`ex-src-${idx}`}
+                                  value={sense.example_source}
+                                  onFocus={(e) => {
+                                    activeInputRef.current = e.currentTarget;
+                                    setActiveField({
+                                      kind: 'example',
+                                      index: idx,
+                                    });
+                                  }}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      senses: prev.senses.map((s, i) =>
+                                        i === idx
+                                          ? {
+                                              ...s,
+                                              example_source: e.target.value,
+                                            }
+                                          : s,
+                                      ),
+                                    }))
+                                  }
+                                  className="font-target"
+                                  placeholder="Phrase d’exemple..."
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`ex-fr-${idx}`}>
+                                  Traduction de l’exemple (FR)
+                                </Label>
+                                <Input
+                                  id={`ex-fr-${idx}`}
+                                  value={sense.example_fr}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      senses: prev.senses.map((s, i) =>
+                                        i === idx
+                                          ? {...s, example_fr: e.target.value}
+                                          : s,
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Traduction française..."
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Notes du cahier */}
+                    <div className="space-y-1.5 border-t border-border pt-4">
+                      <Label htmlFor="qe-notes">Notes du cahier</Label>
+                      <Input
+                        id="qe-notes"
+                        value={draft.notes}
+                        onChange={(e) =>
+                          setDraft((prev) => ({...prev, notes: e.target.value}))
+                        }
+                        placeholder="Page du cahier, contexte de collecte..."
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {formError && (
                 <p className="text-sm text-destructive" role="alert">

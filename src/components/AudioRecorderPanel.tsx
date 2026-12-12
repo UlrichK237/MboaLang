@@ -11,6 +11,7 @@ import {
   readAudioFileDurationMs,
   validateClientAudioSelection,
 } from '@/src/lib/audio/recorder';
+import {useI18n} from '@/src/i18n';
 import {MAX_AUDIO_DURATION_MS} from '@/src/lib/lexicon/validation';
 import type {PendingAudioAttachment} from '@/src/lib/offline/outbox';
 
@@ -20,6 +21,7 @@ interface AudioRecorderPanelProps {
   /** Incrémenté par le parent pour réinitialiser le panneau après enregistrement de l'entrée */
   resetToken?: number;
   allowDirectPublish?: boolean;
+  mode?: 'default' | 'simple';
 }
 
 export function AudioRecorderPanel({
@@ -27,7 +29,10 @@ export function AudioRecorderPanel({
   onChange,
   resetToken = 0,
   allowDirectPublish = false,
+  mode = 'default',
 }: AudioRecorderPanelProps) {
+  const {t} = useI18n();
+  const isSimple = mode === 'simple';
   const [recording, setRecording] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [capturedClip, setCapturedClip] = useState<{
@@ -235,6 +240,140 @@ export function AudioRecorderPanel({
       previewUrl,
     });
   };
+
+  if (isSimple) {
+    return (
+      <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">
+            {t.contribute.voiceOptionalHint}
+          </p>
+          {(recording || capturedClip) && (
+            <div
+              className="rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-foreground tabular-nums"
+              aria-live="polite"
+            >
+              {formatDurationMs(
+                recording ? elapsedMs : capturedClip?.durationMs ?? 0,
+              )}{' '}
+              / 00:30
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2.5">
+          {!recording ? (
+            <Button
+              type="button"
+              variant={capturedClip ? 'outline' : 'secondary'}
+              size="lg"
+              onClick={() => void startRecording()}
+              className="min-h-[56px] w-full justify-center gap-2.5 text-base font-semibold"
+            >
+              <Mic className="h-5 w-5" aria-hidden="true" />
+              <span>
+                {capturedClip
+                  ? t.contribute.voiceRetryButton
+                  : t.contribute.voiceButton}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="destructive"
+              size="lg"
+              onClick={stopRecording}
+              className="min-h-[56px] w-full justify-center gap-2.5 text-base font-semibold"
+            >
+              <Square className="h-5 w-5" aria-hidden="true" />
+              <span>{t.contribute.voiceStopButton}</span>
+            </Button>
+          )}
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t.contribute.voiceConsentSummary}
+          </p>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/webm,audio/ogg,audio/mp4,audio/mpeg"
+            onChange={(e) => void handleFileChange(e)}
+            className="hidden"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={recording}
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>{t.contribute.voiceImportButton}</span>
+            </Button>
+            {capturedClip && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t.contribute.deleteAudioAria}
+                onClick={clearClip}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>{t.contribute.deleteAudio}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {capturedClip && (
+          <div className="space-y-3 border-t border-border pt-3">
+            <audio
+              controls
+              src={capturedClip.previewUrl}
+              className="w-full"
+              preload="metadata"
+            />
+
+            <div className="space-y-1.5">
+              <Label htmlFor="audio-speaker-name">
+                {t.contribute.voiceSpeakerLabel}
+              </Label>
+              <Input
+                id="audio-speaker-name"
+                value={speakerName}
+                onChange={(e) => setSpeakerName(e.target.value)}
+                className="min-h-[44px]"
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={speakerConsent}
+                onChange={(e) => setSpeakerConsent(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span>{t.contribute.voiceConsentCheckbox}</span>
+            </label>
+
+            {!speakerConsent && (
+              <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                {t.contribute.voiceConsentReminder}
+              </p>
+            )}
+          </div>
+        )}
+
+        {errorMsg && (
+          <p className="text-sm text-destructive" role="alert">
+            {errorMsg}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 rounded-lg border border-border bg-background p-4">

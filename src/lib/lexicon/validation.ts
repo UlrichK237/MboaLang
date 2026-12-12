@@ -44,7 +44,7 @@ export const senseInputSchema = z.object({
 
 export const createEntrySchema = z.object({
   language_id: z.string().min(1),
-  headword: nfcString.pipe(z.string().min(1, 'Le lemme est requis').max(200)),
+  headword: nfcString.pipe(z.string().min(1, 'Le mot est requis').max(200)),
   ipa: nfcString.pipe(z.string().max(200)).nullable().optional(),
   tone_notes: nfcString.pipe(z.string().max(300)).nullable().optional(),
   entry_type: z.enum(['word', 'phrase', 'expression', 'proverb']),

@@ -3,6 +3,7 @@ import {
   Home,
   Info,
   LogIn,
+  Mic,
   Moon,
   PenSquare,
   Sun,
@@ -54,8 +55,31 @@ export function LayoutShell({
 }: LayoutShellProps) {
   const {t, toggleLocale} = useI18n();
   const isOnline = useOnlineStatus();
-  const {userId, globalRole} = useAuth();
+  const {userId, globalRole, memberships} = useAuth();
   const {pathname} = useLocation();
+
+  const canQuickEntry = Boolean(
+    userId &&
+      (globalRole === 'admin' ||
+        globalRole === 'moderator' ||
+        memberships.some(
+          (m) => m.role === 'moderator' || m.role === 'steward',
+        )),
+  );
+  const canModerate = canQuickEntry;
+  const canBulkImport = Boolean(
+    userId &&
+      (globalRole === 'admin' ||
+        memberships.some((m) => m.role === 'steward')),
+  );
+  const canAccessAdmin = Boolean(
+    userId &&
+      (globalRole === 'admin' ||
+        globalRole === 'moderator' ||
+        memberships.some(
+          (m) => m.role === 'moderator' || m.role === 'steward',
+        )),
+  );
 
   const containerMaxWidth = getShellContainerMaxWidthClass(pathname);
   const containerClass = cn(
@@ -113,12 +137,24 @@ export function LayoutShell({
             <NavLink to="/contribuer" className={navLinkClass}>
               {t.nav.contribute}
             </NavLink>
-            <NavLink to="/saisie-rapide" className={navLinkClass}>
-              {t.nav.quickEntry}
-            </NavLink>
-            {(globalRole === 'moderator' || globalRole === 'admin') && (
+            {canQuickEntry && (
+              <NavLink to="/saisie-rapide" className={navLinkClass}>
+                {t.nav.quickEntry}
+              </NavLink>
+            )}
+            {canBulkImport && (
+              <NavLink to="/import" className={navLinkClass}>
+                {t.nav.bulkImport}
+              </NavLink>
+            )}
+            {canModerate && (
               <NavLink to="/moderation" className={navLinkClass}>
                 {t.nav.moderation}
+              </NavLink>
+            )}
+            {canAccessAdmin && (
+              <NavLink to="/admin" className={navLinkClass}>
+                {t.nav.admin}
               </NavLink>
             )}
             <NavLink to="/a-propos" className={navLinkClass}>
@@ -170,22 +206,40 @@ export function LayoutShell({
             <span>{t.footer.notice}</span>
             <span aria-hidden="true">·</span>
             <span>{t.footer.license}</span>
-            <span aria-hidden="true">·</span>
-            <Link to="/import" className="underline hover:text-foreground">
-              {t.nav.bulkImport}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/moderation" className="underline hover:text-foreground">
-              {t.nav.moderation}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/admin" className="underline hover:text-foreground">
-              {t.nav.admin}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/typo-test" className="underline hover:text-foreground">
-              {t.nav.typoTest}
-            </Link>
+            {canBulkImport && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link to="/import" className="underline hover:text-foreground">
+                  {t.nav.bulkImport}
+                </Link>
+              </>
+            )}
+            {canModerate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to="/moderation"
+                  className="underline hover:text-foreground"
+                >
+                  {t.nav.moderation}
+                </Link>
+              </>
+            )}
+            {canAccessAdmin && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link to="/admin" className="underline hover:text-foreground">
+                  {t.nav.admin}
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to="/typo-test"
+                  className="underline hover:text-foreground"
+                >
+                  {t.nav.typoTest}
+                </Link>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <Link to="/legal" className="underline hover:text-foreground">
               {t.nav.legal}
@@ -221,7 +275,10 @@ export function LayoutShell({
 
       <nav
         aria-label="Navigation mobile"
-        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-5 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+        className={cn(
+          'fixed bottom-0 left-0 right-0 z-40 grid h-14 border-t border-border bg-background/95 backdrop-blur-md md:hidden',
+          canQuickEntry ? 'grid-cols-6' : 'grid-cols-5',
+        )}
       >
         <NavLink to="/" end className={mobileTabClass}>
           <Home className="h-4 w-4" aria-hidden="true" />
@@ -231,10 +288,16 @@ export function LayoutShell({
           <BookOpen className="h-4 w-4" aria-hidden="true" />
           <span>Dico</span>
         </NavLink>
-        <NavLink to="/saisie-rapide" className={mobileTabClass}>
-          <PenSquare className="h-4 w-4" aria-hidden="true" />
-          <span>Saisie</span>
+        <NavLink to="/contribuer" className={mobileTabClass}>
+          <Mic className="h-4 w-4" aria-hidden="true" />
+          <span>{t.nav.contribute}</span>
         </NavLink>
+        {canQuickEntry && (
+          <NavLink to="/saisie-rapide" className={mobileTabClass}>
+            <PenSquare className="h-4 w-4" aria-hidden="true" />
+            <span>Saisie</span>
+          </NavLink>
+        )}
         <NavLink to="/a-propos" className={mobileTabClass}>
           <Info className="h-4 w-4" aria-hidden="true" />
           <span>{t.nav.about}</span>

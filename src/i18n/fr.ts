@@ -24,10 +24,16 @@ export const fr = {
     requestPersist: 'Activer le stockage persistant',
   },
   home: {
-    kicker: 'Plateforme lexicale multi-langues · V1',
-    title: 'Documenter, préserver et transmettre chaque mot avec justesse.',
+    kicker: 'Dictionnaire collaboratif ouvert',
+    title: 'Découvrir, écouter et partager nos mots.',
     subtitle:
-      'MboaLang réunit le dictionnaire sonore collaboratif, la saisie rapide de terrain hors-ligne et l’import structuré pour les langues locales.',
+      'Cherchez un mot dans le dictionnaire, écoutez sa prononciation et ajoutez ceux utilisés autour de vous.',
+    searchLabel: 'Rechercher un mot',
+    searchPlaceholder: 'Écrivez un mot en français ou dans la langue…',
+    searchButton: 'Chercher un mot',
+    contributeButton: 'Apporter ma voix',
+    statsEntriesLabel: 'Entrées validées',
+    statsAudiosLabel: 'Audios',
     modePreviewLabel: 'Aperçu local actif — données marquées [EXEMPLE] uniquement',
     modeSupabaseLabel: 'Connecté à Supabase',
     storageTitle: 'Stockage hors-ligne du navigateur',
@@ -40,7 +46,7 @@ export const fr = {
     offlineBanner: 'Hors connexion — mode lecture et mise en file locale actif.',
     sampleSectionTitle: 'Aperçu du modèle lexical [EXEMPLE]',
     sampleSectionDesc:
-      'Les entrées ci-dessous sont des gabarits fictifs marqués [EXEMPLE] illustrant la structure multi-sens (senses, translations, examples, forms).',
+      'Les entrées ci-dessous sont des gabarits fictifs marqués [EXEMPLE] illustrant la structure des fiches (sens, traductions, exemples et variantes).',
     typoCardTitle: 'Vérification des glyphes et diacritiques tonals',
     typoCardDesc:
       'Inspectez ɛ, ɔ, ŋ, ɓ, ɗ, ə, ʉ et les tons combinants en clair et en sombre sur votre téléphone avant toute saisie du cahier.',
@@ -71,8 +77,78 @@ export const fr = {
     step2: '2. Faites défiler puis touchez « Sur l’écran d’accueil ».',
   },
   footer: {
-    notice: 'MboaLang · V1 · Interface multilingue (FR/EN)',
+    notice: 'MboaLang · Plateforme collaborative multilingue (FR/EN)',
     license: 'Contributions sous licence CC BY-SA 4.0',
+  },
+  lexicon: {
+    word: 'Mot',
+    ipa: 'Prononciation (alphabet phonétique)',
+    entryTypeWord: 'Mot',
+    entryTypePhrase: 'Expression courte',
+    entryTypeExpression: 'Expression',
+    entryTypeProverb: 'Proverbe',
+  },
+  contribute: {
+    kicker: 'Contribution ouverte',
+    title: 'Apporter un mot ou une voix',
+    subtitle:
+      'Partagez un mot utilisé dans votre communauté. L’équipe le relira avant sa publication dans le dictionnaire.',
+    languageLabel: 'Langue',
+    wordInLanguage: (languageName?: string) =>
+      languageName ? `Le mot en ${languageName}` : 'Le mot dans votre langue',
+    wordPlaceholder: 'Écrivez le mot ici…',
+    frenchMeaningLabel: 'Ce que ça veut dire en français',
+    frenchMeaningPlaceholder: 'Ex. eau, bonjour, arbre…',
+    voiceButton: 'Dire le mot à voix haute',
+    voiceStopButton: 'Arrêter l’enregistrement',
+    voiceRetryButton: 'Ré-enregistrer',
+    voiceOptionalHint: 'Facultatif · 30 secondes maximum',
+    voiceImportButton: 'Ou choisir un fichier audio',
+    voiceConsentSummary:
+      'En enregistrant, vous confirmez que la personne qui parle accepte de partager sa voix publiquement dans ce dictionnaire ouvert.',
+    voiceConsentCheckbox:
+      'Je confirme que la personne qui parle est d’accord pour partager cet enregistrement dans le dictionnaire.',
+    voiceConsentReminder:
+      'Cochez la case ci-dessus pour joindre votre voix à ce mot.',
+    voiceSpeakerLabel: 'Prénom ou nom de la personne qui parle (facultatif)',
+    deleteAudio: 'Supprimer',
+    deleteAudioAria: 'Supprimer l’enregistrement',
+    detailsToggle: 'Ajouter des détails (facultatif)',
+    englishLabel: 'Traduction en anglais',
+    partOfSpeechLabel: 'Catégorie grammaticale (nom, verbe…)',
+    ipaLabel: 'Prononciation (alphabet phonétique)',
+    toneNotesLabel: 'Notes tonales (ton haut, ton bas…)',
+    variantLabel: 'Variante ou village',
+    exampleSourceLabel: 'Phrase d’exemple dans la langue',
+    exampleFrenchLabel: 'Ce que veut dire cette phrase en français',
+    notesLabel: 'Notes de terrain ou contexte',
+    exampleFieldLabel: 'Phrase d’exemple',
+    submitButton: 'Envoyer le mot',
+    submittingButton: 'Envoi en cours…',
+    thankYouTitle: 'Merci pour votre mot !',
+    thankYouSynced:
+      'Votre proposition a bien été envoyée pour relecture avant publication.',
+    thankYouOffline:
+      'Votre proposition est enregistrée sur votre appareil et sera envoyée automatiquement dès le retour de la connexion.',
+    addAnotherButton: 'Ajouter un autre mot',
+    missingRequired:
+      'Veuillez écrire le mot et ce qu’il veut dire en français.',
+    examplePairRequired:
+      'Pour ajouter un exemple, remplissez la phrase dans la langue et sa traduction en français.',
+    signInRequired: 'Connectez-vous pour pouvoir envoyer votre mot.',
+    duplicateWarning: (words: string) =>
+      `Un mot proche existe déjà : ${words}`,
+    browseDictionary: 'Voir le dictionnaire',
+    signInPromptPreview:
+      'Pour tester l’envoi en aperçu local, choisissez un profil contributeur sur la page Connexion.',
+    signInPromptSupabase:
+      'Connectez-vous pour pouvoir envoyer un mot ou un enregistrement vocal.',
+    guideTitle: 'Comment ça marche ?',
+    guideStep1: '1. Écrivez le mot et sa signification en français.',
+    guideStep2:
+      '2. Si vous le pouvez, prononcez le mot à voix haute avec l’accord de la personne qui parle.',
+    guideStep3:
+      '3. Votre envoi fonctionne même sans réseau et part dès que vous êtes connecté.',
   },
 };
 

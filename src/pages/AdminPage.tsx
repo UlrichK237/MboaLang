@@ -1,13 +1,17 @@
 import {
+  AlertTriangle,
   ArrowRight,
   BarChart3,
+  CheckCircle2,
   FileSpreadsheet,
+  HardDrive,
   PenSquare,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import React, {useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
+import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -19,6 +23,7 @@ import {
 import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
 import {useAuth} from '@/src/hooks/useAuth';
+import {useStoragePersistence} from '@/src/hooks/useStoragePersistence';
 import {useI18n} from '@/src/i18n';
 import {getLexiconRepository, isSupabaseConfigured} from '@/src/lib/lexicon';
 import {isLanguageStaff} from '@/src/lib/lexicon/permissions';
@@ -29,9 +34,10 @@ import type {
 } from '@/src/lib/lexicon/types';
 
 export function AdminPage() {
-  const {locale} = useI18n();
+  const {t, locale} = useI18n();
   const isFr = locale === 'fr';
   const {userId, globalRole, roleContext, getAccessToken} = useAuth();
+  const {status: persistStatus, requestPersistence} = useStoragePersistence();
   const repo = useMemo(() => getLexiconRepository(), []);
   const supabaseReady = isSupabaseConfigured();
 
@@ -452,6 +458,91 @@ export function AdminPage() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {/* Outils techniques réservés aux administrateurs et responsables */}
+      {isStaff && (
+        <section
+          aria-label={isFr ? 'Outils techniques' : 'Technical tools'}
+          className="grid gap-6 md:grid-cols-2"
+        >
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <HardDrive className="h-4 w-4" aria-hidden="true" />
+                <span>{t.home.storageTitle}</span>
+              </div>
+              <CardTitle className="font-display mt-1 text-xl">
+                {persistStatus === 'persisted'
+                  ? 'Stockage persistant actif'
+                  : persistStatus === 'unsupported'
+                    ? 'Persistance non prise en charge'
+                    : 'Stockage non garanti persistant'}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {persistStatus === 'persisted' ? (
+                <div className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <p>{t.home.storagePersisted}</p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    {persistStatus === 'unsupported'
+                      ? t.home.storageUnsupported
+                      : t.home.storageNotPersisted}
+                  </p>
+                </div>
+              )}
+
+              {persistStatus === 'not-persisted' && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void requestPersistence()}
+                  >
+                    {t.actions.requestPersist}
+                  </Button>
+                  <PWAInstallButton />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-display text-xl">
+                {t.home.typoCardTitle}
+              </CardTitle>
+              <CardDescription>{t.home.typoCardDesc}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border border-border bg-background p-4">
+                <p className="font-target text-2xl leading-relaxed tracking-wide text-foreground">
+                  ɛ ɔ ŋ ɓ ɗ ə ʉ · ɛ́ ɔ̀ ŋ̌ ə̂ ʉ̄
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Charis SIL · NFC · clair &amp; sombre
+                </p>
+              </div>
+              <Link to="/typo-test">
+                <Button variant="secondary" size="sm">
+                  <span>{t.actions.openTypoTest}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </section>
       )}
     </div>
   );

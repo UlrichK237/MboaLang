@@ -26,10 +26,16 @@ export const en: Messages = {
     requestPersist: 'Request persistent storage',
   },
   home: {
-    kicker: 'Multilingual lexical platform · V1',
-    title: 'Document, preserve, and share every word with precision.',
+    kicker: 'Open collaborative dictionary',
+    title: 'Discover, listen to, and share our words.',
     subtitle:
-      'MboaLang brings together the collaborative audio dictionary, offline-first field entry desk, and structured bulk import for local languages.',
+      'Search for a word in the dictionary, listen to its pronunciation, and share words used around you.',
+    searchLabel: 'Search for a word',
+    searchPlaceholder: 'Type a word in French or in the language…',
+    searchButton: 'Find a word',
+    contributeButton: 'Contribute my voice',
+    statsEntriesLabel: 'Validated entries',
+    statsAudiosLabel: 'Audio clips',
     modePreviewLabel: 'Local preview active — [EXEMPLE] placeholder data only',
     modeSupabaseLabel: 'Connected to Supabase',
     storageTitle: 'Browser offline storage',
@@ -42,7 +48,7 @@ export const en: Messages = {
     offlineBanner: 'Offline — cached view and local queue active.',
     sampleSectionTitle: 'Lexical model preview [EXEMPLE]',
     sampleSectionDesc:
-      'Entries below are clearly marked [EXEMPLE] placeholders illustrating the multi-sense structure (senses, translations, examples, forms).',
+      'Entries below are clearly marked [EXEMPLE] placeholders illustrating the multi-meaning entry structure (meanings, translations, examples, variants).',
     typoCardTitle: 'Glyph and combining tone diacritic check',
     typoCardDesc:
       'Inspect ɛ, ɔ, ŋ, ɓ, ɗ, ə, ʉ and combining tone marks in light and dark mode on your phone before notebook digitization.',
@@ -73,7 +79,77 @@ export const en: Messages = {
     step2: '2. Scroll down and tap "Add to Home Screen".',
   },
   footer: {
-    notice: 'MboaLang · V1 · Multilingual UI (FR/EN)',
+    notice: 'MboaLang · Collaborative multilingual platform (FR/EN)',
     license: 'Contributions under CC BY-SA 4.0',
+  },
+  lexicon: {
+    word: 'Word',
+    ipa: 'Pronunciation (phonetic alphabet)',
+    entryTypeWord: 'Word',
+    entryTypePhrase: 'Short phrase',
+    entryTypeExpression: 'Expression',
+    entryTypeProverb: 'Proverb',
+  },
+  contribute: {
+    kicker: 'Open contribution',
+    title: 'Contribute a word or voice',
+    subtitle:
+      'Share a word used in your community. The team will review it before publishing to the dictionary.',
+    languageLabel: 'Language',
+    wordInLanguage: (languageName?: string) =>
+      languageName ? `The word in ${languageName}` : 'The word in your language',
+    wordPlaceholder: 'Type the word here…',
+    frenchMeaningLabel: 'What it means in French',
+    frenchMeaningPlaceholder: 'E.g. eau, bonjour, arbre…',
+    voiceButton: 'Say the word out loud',
+    voiceStopButton: 'Stop recording',
+    voiceRetryButton: 'Record again',
+    voiceOptionalHint: 'Optional · 30 seconds max',
+    voiceImportButton: 'Or choose an audio file',
+    voiceConsentSummary:
+      'By recording, you confirm that the speaker agrees to share their voice publicly in this open dictionary.',
+    voiceConsentCheckbox:
+      'I confirm that the speaker agrees to share this recording in the dictionary.',
+    voiceConsentReminder:
+      'Tick the box above to attach your voice to this word.',
+    voiceSpeakerLabel: 'Speaker name (optional)',
+    deleteAudio: 'Remove',
+    deleteAudioAria: 'Remove recording',
+    detailsToggle: 'Add details (optional)',
+    englishLabel: 'English translation',
+    partOfSpeechLabel: 'Part of speech (noun, verb…)',
+    ipaLabel: 'Pronunciation (phonetic alphabet)',
+    toneNotesLabel: 'Tone notes (high, low…)',
+    variantLabel: 'Variant or village',
+    exampleSourceLabel: 'Example sentence in the language',
+    exampleFrenchLabel: 'What this sentence means in French',
+    notesLabel: 'Field notes or context',
+    exampleFieldLabel: 'Example sentence',
+    submitButton: 'Send word',
+    submittingButton: 'Sending…',
+    thankYouTitle: 'Thank you for your contribution!',
+    thankYouSynced:
+      'Your submission has been sent for review before publication.',
+    thankYouOffline:
+      'Your submission is saved on your device and will upload automatically when connected.',
+    addAnotherButton: 'Add another word',
+    missingRequired:
+      'Please enter both the word and its French meaning.',
+    examplePairRequired:
+      'To add an example, fill in both the sentence and its French translation.',
+    signInRequired: 'Please sign in to send your word.',
+    duplicateWarning: (words: string) =>
+      `A similar word already exists: ${words}`,
+    browseDictionary: 'Browse dictionary',
+    signInPromptPreview:
+      'To test submissions in local preview, pick a contributor role on the Sign in page.',
+    signInPromptSupabase:
+      'Sign in to submit a word or voice recording.',
+    guideTitle: 'How it works',
+    guideStep1: '1. Write the word and its meaning in French.',
+    guideStep2:
+      '2. If possible, say the word out loud with the speaker’s consent.',
+    guideStep3:
+      '3. Your submission works offline too and syncs as soon as you reconnect.',
   },
 };

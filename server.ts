@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import helmet from 'helmet';
+import http from 'node:http';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {
@@ -479,13 +480,20 @@ export function createApp() {
 
 async function startServer() {
   const app = createApp();
+  const httpServer = http.createServer(app);
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
+    const enableHmr = process.env.ENABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: {middlewareMode: true},
+      server: {
+        middlewareMode: true,
+        hmr: enableHmr ? {server: httpServer} : false,
+        ws: enableHmr ? {server: httpServer} : {server: httpServer},
+        watch: enableHmr ? {} : null,
+      },
       appType: 'spa',
     });
 
@@ -511,6 +519,48 @@ async function startServer() {
         next(err);
       }
     });
+
+    // Lorsque HMR est désactivé, neutralise transport.connect dans /@vite/client tout en conservant updateStyle/createHotContext
+    if (!enableHmr) {
+      app.get('/@vite/client', (req, res, next) => {
+        delete req.headers['if-none-match'];
+        delete req.headers['if-modified-since'];
+        const originalEnd = res.end.bind(res);
+        const chunks: Buffer[] = [];
+        res.write = ((chunk: Buffer | string) => {
+          chunks.push(
+            typeof chunk === 'string' ? Buffer.from(chunk) : chunk,
+          );
+          return true;
+        }) as typeof res.write;
+        res.end = ((chunk?: Buffer | string) => {
+          if (chunk) {
+            chunks.push(
+              typeof chunk === 'string' ? Buffer.from(chunk) : chunk,
+            );
+          }
+          if (res.statusCode === 304 || chunks.length === 0) {
+            return originalEnd();
+          }
+          let body = Buffer.concat(chunks).toString('utf-8');
+          body = body
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR disabled */',
+            )
+            .replace(
+              /send\(payload\)\s*\{\s*this\.transport\.send\(payload\)\.catch\(\(err\)\s*=>\s*\{\s*this\.logger\.error\(err\);\s*\}\);\s*\}/,
+              'send(_payload) { /* HMR disabled */ }',
+            );
+          res.removeHeader('ETag');
+          res.removeHeader('Content-Length');
+          res.setHeader('Cache-Control', 'no-store');
+          res.setHeader('Content-Length', Buffer.byteLength(body));
+          return originalEnd(body);
+        }) as typeof res.end;
+        next();
+      });
+    }
 
     app.use(vite.middlewares);
   } else {
@@ -544,7 +594,7 @@ async function startServer() {
     });
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`MboaLang Express server listening on http://0.0.0.0:${port}`);
   });
 }

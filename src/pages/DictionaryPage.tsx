@@ -7,7 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, useSearchParams} from 'react-router-dom';
 import {
   insertCharacterAtCursor,
   SpecialCharBar,
@@ -57,7 +57,8 @@ export function DictionaryPage() {
   const [allLangEntries, setAllLangEntries] = useState<Entry[]>([]);
   const [results, setResults] = useState<Entry[]>([]);
 
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLetter, setSelectedLetter] = useState('');
   const [showSpecialChars, setShowSpecialChars] = useState(false);
@@ -262,8 +263,8 @@ export function DictionaryPage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={
                     isFr
-                      ? 'Rechercher un lemme ou une traduction...'
-                      : 'Search a headword or translation...'
+                      ? 'Rechercher un mot ou une traduction...'
+                      : 'Search a word or translation...'
                   }
                   className="font-target min-h-[44px] w-full rounded-lg border border-border bg-background pl-9 pr-9 text-base text-foreground placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
