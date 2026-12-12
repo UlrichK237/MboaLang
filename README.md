@@ -57,13 +57,14 @@
    - `anon` public key → `VITE_SUPABASE_ANON_KEY`
    - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
    - **Connection string → Session pooler (port `5432`, IPv4)** → `SUPABASE_DB_URL`
-2. **Appliquer les 6 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
+2. **Appliquer les 7 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
    1. `supabase/migrations/202612100001_extensions_and_functions.sql`
    2. `supabase/migrations/202612100002_core_schema_and_triggers.sql`
    3. `supabase/migrations/202612100003_rls_policies_and_storage.sql`
    4. `supabase/migrations/202612100004_search_dictionary_rpc.sql`
    5. `supabase/migrations/202612110001_fix_rls_and_privileges.sql`
    6. `supabase/migrations/202612110002_nfc_extra_fields.sql`
+   7. `supabase/migrations/202612120001_language_admin.sql`
 3. **Configurer l’authentification** dans *Authentication → Providers* :
    - Activer **Email** (avec confirmation par e-mail selon votre préférence).
    - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth et ajouter `<APP_URL>/connexion` dans les Redirect URLs autorisées).
@@ -75,22 +76,26 @@
      SET global_role = 'admin'
      WHERE id = '<VOTRE_USER_UUID>';
      ```
-5. **Insérer votre première langue** dans `public.languages` (sans jamais inclure `[EXEMPLE]`) en renseignant `special_chars` et, lorsque votre orthographe est arrêtée, `search_folding` (la table `search_folding` déclenche automatiquement `recompute_language_folding`) :
-   ```sql
-   INSERT INTO public.languages (code, name, native_name, country, region, description, special_chars, search_folding, license, status)
-   VALUES (
-     'code-langue',
-     'Nom en français',
-     'Nom natif',
-     'Pays',
-     'Région',
-     'Description documentaire',
-     '["ɛ","ɔ","ŋ","ɓ","ɗ","ə","ʉ","́","̀","̂","̌","̄"]'::jsonb,
-     '{}'::jsonb,
-     'CC BY-SA 4.0',
-     'active'
-   );
-   ```
+5. **Créer et publier votre première langue via l’interface Admin** :
+   - Connectez-vous avec votre compte administrateur, ouvrez `/admin` puis cliquez sur **« Ajouter une langue »**.
+   - Suivez les 3 étapes (identité, alphabet/signes tonals, licence) puis cliquez sur **« Publier »** (ou **« Enregistrer en brouillon »** pour préparer l’équipe et les catégories avant ouverture).
+   - Depuis `/admin`, vous pouvez ensuite ajouter vos catégories (ou thèmes suggérés) et nommer les responsables/modérateurs de la langue par e-mail.
+   - *En secours via SQL* (uniquement si vous souhaitez initialiser en ligne de commande, sans jamais inclure `[EXEMPLE]`) :
+     ```sql
+     INSERT INTO public.languages (code, name, native_name, country, region, description, special_chars, search_folding, license, status)
+     VALUES (
+       'code-langue',
+       'Nom en français',
+       'Nom natif',
+       'Pays',
+       'Région',
+       'Description documentaire',
+       '["ɛ","ɔ","ŋ","ɓ","ɗ","ə","ʉ","́","̀","̂","̌","̄"]'::jsonb,
+       '{}'::jsonb,
+       'CC BY-SA 4.0',
+       'active'
+     );
+     ```
 
 ---
 

@@ -9,18 +9,31 @@ import type {
   AdminDashboardStats,
   AudioRecording,
   Category,
+  CreateCategoryInput,
   CreateEntryInput,
+  CreateLanguageInput,
   Entry,
   ImportBatchSummary,
   Language,
+  LanguageMember,
+  LanguageMemberRole,
   Review,
+  UpdateCategoryInput,
+  UpdateLanguageInput,
 } from './types';
 import {
   assertNoExampleDataInProduction,
   foldForSearch,
   normalizeNFC,
 } from './unicode';
-import {createEntrySchema} from './validation';
+import {
+  createCategorySchema,
+  createEntrySchema,
+  createLanguageSchema,
+  slugifyCategoryName,
+  updateCategorySchema,
+  updateLanguageSchema,
+} from './validation';
 
 const ENTRY_SELECT = `
   id, language_id, headword, headword_folded, ipa, tone_notes,
@@ -59,6 +72,103 @@ export class SupabaseLexiconRepository implements LexiconRepository {
     return (data ?? []) as Language[];
   }
 
+  async listManageableLanguages(): Promise<Language[]> {
+    const {data, error} = await this.client
+      .from('languages')
+      .select(
+        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
+      )
+      .order('name', {ascending: true});
+
+    if (error) {
+      throw new Error('Impossible de récupérer la liste des langues.');
+    }
+    return (data ?? []) as Language[];
+  }
+
+  async createLanguage(input: CreateLanguageInput): Promise<Language> {
+    const parsed = createLanguageSchema.parse(input);
+    assertNoExampleDataInProduction(parsed, 'supabase');
+
+    const nativeName = normalizeNFC(parsed.native_name || '') || parsed.name;
+    const {data, error} = await this.client
+      .from('languages')
+      .insert({
+        code: parsed.code,
+        name: parsed.name,
+        native_name: nativeName,
+        country: parsed.country,
+        region: parsed.region,
+        description: parsed.description ?? '',
+        special_chars: parsed.special_chars ?? [],
+        search_folding: parsed.search_folding ?? {},
+        license: parsed.license ?? 'CC BY-SA 4.0',
+        status: parsed.status ?? 'draft',
+      })
+      .select(
+        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
+      )
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23505') {
+        throw new Error('Ce code est déjà utilisé par une autre langue.');
+      }
+      if (error?.code === '42501') {
+        throw new Error('Droits insuffisants pour créer une langue.');
+      }
+      throw new Error(error?.message || 'Impossible de créer la langue.');
+    }
+    return data as Language;
+  }
+
+  async updateLanguage(
+    id: string,
+    input: UpdateLanguageInput,
+  ): Promise<Language> {
+    const parsed = updateLanguageSchema.parse(input);
+    assertNoExampleDataInProduction(parsed, 'supabase');
+
+    const patch: Record<string, unknown> = {};
+    if (parsed.code !== undefined) patch.code = parsed.code;
+    if (parsed.name !== undefined) patch.name = parsed.name;
+    if (parsed.native_name !== undefined) {
+      patch.native_name =
+        normalizeNFC(parsed.native_name) || parsed.name || '';
+    }
+    if (parsed.country !== undefined) patch.country = parsed.country;
+    if (parsed.region !== undefined) patch.region = parsed.region;
+    if (parsed.description !== undefined) patch.description = parsed.description;
+    if (parsed.special_chars !== undefined) {
+      patch.special_chars = parsed.special_chars;
+    }
+    if (parsed.search_folding !== undefined) {
+      patch.search_folding = parsed.search_folding;
+    }
+    if (parsed.license !== undefined) patch.license = parsed.license;
+    if (parsed.status !== undefined) patch.status = parsed.status;
+
+    const {data, error} = await this.client
+      .from('languages')
+      .update(patch)
+      .eq('id', id)
+      .select(
+        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
+      )
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23505') {
+        throw new Error('Ce code est déjà utilisé par une autre langue.');
+      }
+      if (error?.code === '42501') {
+        throw new Error('Droits insuffisants pour modifier cette langue.');
+      }
+      throw new Error(error?.message || 'Impossible de modifier la langue.');
+    }
+    return data as Language;
+  }
+
   async listCategories(languageId: string): Promise<Category[]> {
     const {data, error} = await this.client
       .from('categories')
@@ -70,6 +180,179 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       throw new Error('Impossible de récupérer les catégories.');
     }
     return (data ?? []) as Category[];
+  }
+
+  async createCategory(input: CreateCategoryInput): Promise<Category> {
+    const parsed = createCategorySchema.parse(input);
+    const nameFr = normalizeNFC(parsed.name_fr);
+    const nameEn = normalizeNFC(parsed.name_en ?? '') || nameFr;
+    const slug = parsed.slug
+      ? slugifyCategoryName(parsed.slug)
+      : slugifyCategoryName(nameFr);
+
+    assertNoExampleDataInProduction(
+      {name_fr: nameFr, name_en: nameEn, slug},
+      'supabase',
+    );
+
+    const {data, error} = await this.client
+      .from('categories')
+      .insert({
+        language_id: parsed.language_id,
+        slug,
+        name_fr: nameFr,
+        name_en: nameEn,
+        parent_id: parsed.parent_id ?? null,
+      })
+      .select('id, language_id, slug, name_fr, name_en, parent_id')
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23505') {
+        throw new Error('Cette catégorie existe déjà pour cette langue.');
+      }
+      if (error?.code === '42501') {
+        throw new Error('Droits insuffisants pour créer une catégorie.');
+      }
+      throw new Error(error?.message || 'Impossible de créer la catégorie.');
+    }
+    return data as Category;
+  }
+
+  async updateCategory(
+    id: string,
+    input: UpdateCategoryInput,
+  ): Promise<Category> {
+    const parsed = updateCategorySchema.parse(input);
+    assertNoExampleDataInProduction(parsed, 'supabase');
+
+    const patch: Record<string, unknown> = {};
+    if (parsed.name_fr !== undefined) {
+      patch.name_fr = normalizeNFC(parsed.name_fr);
+    }
+    if (parsed.name_en !== undefined) {
+      const trimmedEn = normalizeNFC(parsed.name_en);
+      patch.name_en =
+        trimmedEn || (typeof patch.name_fr === 'string' ? patch.name_fr : '');
+    }
+    if (parsed.slug !== undefined) {
+      patch.slug = slugifyCategoryName(parsed.slug);
+    }
+    if (parsed.parent_id !== undefined) {
+      patch.parent_id = parsed.parent_id;
+    }
+
+    const {data, error} = await this.client
+      .from('categories')
+      .update(patch)
+      .eq('id', id)
+      .select('id, language_id, slug, name_fr, name_en, parent_id')
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23505') {
+        throw new Error('Une catégorie avec ce nom existe déjà.');
+      }
+      throw new Error(error?.message || 'Impossible de renommer la catégorie.');
+    }
+    return data as Category;
+  }
+
+  async countCategoryEntries(categoryId: string): Promise<number> {
+    const {count, error} = await this.client
+      .from('entries')
+      .select('id', {count: 'exact', head: true})
+      .eq('category_id', categoryId);
+
+    if (error) {
+      throw new Error('Impossible de compter les mots liés à cette catégorie.');
+    }
+    return count ?? 0;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    const {error} = await this.client.from('categories').delete().eq('id', id);
+    if (error) {
+      if (error.code === '42501') {
+        throw new Error('Droits insuffisants pour supprimer cette catégorie.');
+      }
+      throw new Error(error.message || 'Impossible de supprimer la catégorie.');
+    }
+  }
+
+  async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
+    const {data, error} = await this.client.rpc('list_language_members', {
+      p_language_id: languageId,
+    });
+    if (error) {
+      throw new Error(
+        error.message || 'Impossible de charger les responsables de la langue.',
+      );
+    }
+    return (data ?? []) as LanguageMember[];
+  }
+
+  async addLanguageMemberByEmail(
+    languageId: string,
+    email: string,
+    role: LanguageMemberRole,
+  ): Promise<void> {
+    const {error} = await this.client.rpc('add_language_member_by_email', {
+      p_language_id: languageId,
+      p_email: email.trim(),
+      p_role: role,
+    });
+    if (error) {
+      throw new Error(error.message || 'Impossible d’ajouter ce membre.');
+    }
+  }
+
+  async updateLanguageMemberRole(
+    languageId: string,
+    userId: string,
+    role: LanguageMemberRole,
+  ): Promise<void> {
+    if (role !== 'steward') {
+      const members = await this.listLanguageMembers(languageId);
+      const target = members.find((m) => m.user_id === userId);
+      const stewardCount = members.filter((m) => m.role === 'steward').length;
+      if (target?.role === 'steward' && stewardCount <= 1) {
+        throw new Error(
+          'Impossible de retirer le dernier responsable de la langue.',
+        );
+      }
+    }
+
+    const {error} = await this.client
+      .from('language_members')
+      .update({role})
+      .eq('language_id', languageId)
+      .eq('user_id', userId);
+
+    if (error) {
+      throw new Error(error.message || 'Impossible de modifier le rôle.');
+    }
+  }
+
+  async removeLanguageMember(languageId: string, userId: string): Promise<void> {
+    const members = await this.listLanguageMembers(languageId);
+    const target = members.find((m) => m.user_id === userId);
+    const stewardCount = members.filter((m) => m.role === 'steward').length;
+    if (target?.role === 'steward' && stewardCount <= 1) {
+      throw new Error(
+        'Impossible de retirer le dernier responsable de la langue.',
+      );
+    }
+
+    const {error} = await this.client
+      .from('language_members')
+      .delete()
+      .eq('language_id', languageId)
+      .eq('user_id', userId);
+
+    if (error) {
+      throw new Error(error.message || 'Impossible de retirer ce membre.');
+    }
   }
 
   async searchEntries(options: SearchEntriesOptions): Promise<Entry[]> {

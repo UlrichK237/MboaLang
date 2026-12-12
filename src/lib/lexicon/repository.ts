@@ -3,10 +3,16 @@ import type {
   AttachAudioInput,
   AudioRecording,
   Category,
+  CreateCategoryInput,
   CreateEntryInput,
+  CreateLanguageInput,
   Entry,
   Language,
+  LanguageMember,
+  LanguageMemberRole,
   ModerationDecision,
+  UpdateCategoryInput,
+  UpdateLanguageInput,
 } from './types';
 
 export interface SearchEntriesOptions {
@@ -40,7 +46,26 @@ export interface ModerateAudioInput {
 export interface LexiconRepository {
   readonly mode: 'local-preview' | 'supabase';
   listLanguages(): Promise<Language[]>;
+  listManageableLanguages(): Promise<Language[]>;
+  createLanguage(input: CreateLanguageInput): Promise<Language>;
+  updateLanguage(id: string, input: UpdateLanguageInput): Promise<Language>;
   listCategories(languageId: string): Promise<Category[]>;
+  createCategory(input: CreateCategoryInput): Promise<Category>;
+  updateCategory(id: string, input: UpdateCategoryInput): Promise<Category>;
+  deleteCategory(id: string): Promise<void>;
+  countCategoryEntries(categoryId: string): Promise<number>;
+  listLanguageMembers(languageId: string): Promise<LanguageMember[]>;
+  addLanguageMemberByEmail(
+    languageId: string,
+    email: string,
+    role: LanguageMemberRole,
+  ): Promise<void>;
+  updateLanguageMemberRole(
+    languageId: string,
+    userId: string,
+    role: LanguageMemberRole,
+  ): Promise<void>;
+  removeLanguageMember(languageId: string, userId: string): Promise<void>;
   searchEntries(options: SearchEntriesOptions): Promise<Entry[]>;
   getEntryById(id: string): Promise<Entry | null>;
   createEntry(input: CreateEntryInput): Promise<Entry>;

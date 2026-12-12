@@ -4,14 +4,22 @@ import {
   BarChart3,
   CheckCircle2,
   FileSpreadsheet,
+  FolderOpen,
   HardDrive,
+  Pencil,
   PenSquare,
+  Plus,
   ShieldAlert,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
+import {CategoryManager} from '@/src/components/admin/CategoryManager';
+import {LanguageMembersManager} from '@/src/components/admin/LanguageMembersManager';
+import {LanguageWizard} from '@/src/components/admin/LanguageWizard';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
+import {formatSpecialCharLabel} from '@/src/components/SpecialCharBar';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -31,7 +39,21 @@ import type {
   AdminDashboardStats,
   GlobalRole,
   Language,
+  LanguageStatus,
 } from '@/src/lib/lexicon/types';
+
+type ActivePanel =
+  | {type: 'none'}
+  | {type: 'create-language'}
+  | {type: 'edit-language'; language: Language}
+  | {type: 'categories'; language: Language}
+  | {type: 'members'; language: Language};
+
+const STATUS_LABELS: Record<LanguageStatus, string> = {
+  draft: 'Brouillon',
+  active: 'Publiée',
+  archived: 'Archivée',
+};
 
 export function AdminPage() {
   const {t, locale} = useI18n();
@@ -45,16 +67,22 @@ export function AdminPage() {
   const [selectedLanguageId, setSelectedLanguageId] = useState('');
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activePanel, setActivePanel] = useState<ActivePanel>({type: 'none'});
 
   const [targetUserId, setTargetUserId] = useState('');
   const [targetRole, setTargetRole] = useState<GlobalRole>('moderator');
   const [roleFeedback, setRoleFeedback] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
 
+  const hasAnyStaffMembership = roleContext.memberships.some(
+    (m) => m.role === 'moderator' || m.role === 'steward',
+  );
+
   const isStaff = Boolean(
     userId &&
       (globalRole === 'admin' ||
         globalRole === 'moderator' ||
+        hasAnyStaffMembership ||
         (selectedLanguageId &&
           isLanguageStaff(roleContext, selectedLanguageId, [
             'moderator',
@@ -62,9 +90,14 @@ export function AdminPage() {
           ]))),
   );
 
+  const refreshLanguages = useCallback(async () => {
+    const langs = await repo.listManageableLanguages();
+    setLanguages(langs);
+  }, [repo]);
+
   useEffect(() => {
     let active = true;
-    repo.listLanguages().then((langs) => {
+    repo.listManageableLanguages().then((langs) => {
       if (!active) return;
       setLanguages(langs);
     });
@@ -90,6 +123,20 @@ export function AdminPage() {
     };
   }, [repo, selectedLanguageId]);
 
+  const handleLanguageSaved = (saved: Language) => {
+    setLanguages((prev) => {
+      const exists = prev.some((l) => l.id === saved.id);
+      const next = exists
+        ? prev.map((l) => (l.id === saved.id ? saved : l))
+        : [...prev, saved];
+      return next.sort((a, b) => a.name.localeCompare(b.name));
+    });
+    void refreshLanguages();
+    if (activePanel.type === 'edit-language') {
+      setActivePanel({type: 'none'});
+    }
+  };
+
   const handleRoleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setRoleFeedback(null);
@@ -102,7 +149,7 @@ export function AdminPage() {
 
     if (targetUserId.trim() === userId) {
       setRoleError(
-        'Sécurité : un administrateur ne peut jamais modifier son propre global_role.',
+        'Sécurité : un administrateur ne peut jamais modifier son propre rôle global.',
       );
       return;
     }
@@ -146,13 +193,23 @@ export function AdminPage() {
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr
-            ? 'Tableau de bord · Pilotage lexical'
-            : 'Dashboard · Lexical overview'}
+            ? 'Tableau de bord · Gestion du dictionnaire'
+            : 'Dashboard · Dictionary management'}
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {isFr ? 'Administration & métriques' : 'Administration & metrics'}
+          {isFr ? 'Administration & langues' : 'Administration & languages'}
         </h1>
       </div>
+
+      {repo.mode === 'local-preview' && (
+        <div
+          role="status"
+          data-testid="local-preview-banner"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-foreground"
+        >
+          <span>Aperçu : rien n&apos;est enregistré en base</span>
+        </div>
+      )}
 
       {!isStaff && (
         <div
@@ -167,8 +224,8 @@ export function AdminPage() {
             <span>
               {supabaseReady
                 ? isFr
-                  ? 'Connectez-vous avec un compte modérateur, steward ou administrateur pour consulter les outils de gestion.'
-                  : 'Sign in with a moderator, steward, or admin account to manage the dictionary.'
+                  ? 'Connectez-vous avec un compte modérateur, responsable ou administrateur pour gérer les langues et catégories.'
+                  : 'Sign in with a moderator, steward, or admin account to manage languages and categories.'
                 : isFr
                   ? 'En aperçu local, activez le rôle « admin » ou « moderator » sur /connexion.'
                   : 'In local preview, enable "admin" or "moderator" on /connexion.'}
@@ -189,7 +246,7 @@ export function AdminPage() {
             htmlFor="admin-lang"
             className="mb-1.5 block text-xs font-medium text-muted-foreground"
           >
-            {isFr ? 'Périmètre linguistique' : 'Language scope'}
+            {isFr ? 'Langue affichée' : 'Language scope'}
           </label>
           <select
             id="admin-lang"
@@ -301,53 +358,216 @@ export function AdminPage() {
         </section>
       )}
 
-      {/* Langues configurées & table de repli */}
+      {/* Panneau actif (assistant langue, catégories, responsables) */}
+      {activePanel.type === 'create-language' && (
+        <LanguageWizard
+          repo={repo}
+          existingLanguages={languages}
+          onSaved={handleLanguageSaved}
+          onCancel={() => setActivePanel({type: 'none'})}
+          onOpenCategories={(lang) =>
+            setActivePanel({type: 'categories', language: lang})
+          }
+          onOpenMembers={(lang) =>
+            setActivePanel({type: 'members', language: lang})
+          }
+        />
+      )}
+
+      {activePanel.type === 'edit-language' && (
+        <LanguageWizard
+          key={activePanel.language.id}
+          repo={repo}
+          existingLanguages={languages}
+          language={activePanel.language}
+          onSaved={handleLanguageSaved}
+          onCancel={() => setActivePanel({type: 'none'})}
+        />
+      )}
+
+      {activePanel.type === 'categories' && (
+        <CategoryManager
+          key={activePanel.language.id}
+          repo={repo}
+          language={activePanel.language}
+          onClose={() => setActivePanel({type: 'none'})}
+        />
+      )}
+
+      {activePanel.type === 'members' && (
+        <LanguageMembersManager
+          key={activePanel.language.id}
+          repo={repo}
+          language={activePanel.language}
+          onClose={() => setActivePanel({type: 'none'})}
+        />
+      )}
+
+      {/* Langues configurées : création, modification, catégories, responsables */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
-            <CardTitle className="font-display text-xl">
-              {isFr
-                ? 'Configuration multi-langues et repli de recherche'
-                : 'Multi-language & search folding config'}
-            </CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <BarChart3
+                  className="h-4 w-4 text-primary"
+                  aria-hidden="true"
+                />
+                <CardTitle className="font-display text-xl">
+                  {isFr
+                    ? 'Langues du dictionnaire'
+                    : 'Dictionary languages'}
+                </CardTitle>
+              </div>
+              <CardDescription className="mt-1">
+                {isFr
+                  ? 'Chaque langue définit ses lettres particulières, ses catégories et ses responsables.'
+                  : 'Each language defines its own special letters, categories, and team.'}
+              </CardDescription>
+            </div>
+
+            {globalRole === 'admin' && (
+              <Button
+                type="button"
+                className="min-h-[44px]"
+                onClick={() => setActivePanel({type: 'create-language'})}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Ajouter une langue</span>
+              </Button>
+            )}
           </div>
-          <CardDescription>
-            {isFr
-              ? 'Chaque langue définit ses caractères spéciaux et sa table search_folding (aucune règle inventée).'
-              : 'Each language stores its own special characters and explicit search_folding table.'}
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {languages.map((lang) => (
-            <div
-              key={lang.id}
-              className="rounded-lg border border-border bg-background p-4 text-sm"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium text-foreground">
-                  {lang.name}{' '}
-                  <span className="font-target text-muted-foreground">
-                    ({lang.native_name})
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {lang.code} · {lang.status} · {lang.license}
-                </span>
-              </div>
-              <p className="font-target mt-2 text-base text-foreground">
-                {lang.special_chars.join('  ')}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                search_folding :{' '}
-                {Object.keys(lang.search_folding).length > 0
-                  ? JSON.stringify(lang.search_folding)
-                  : isFr
-                    ? 'table vide {} (à renseigner explicitement selon votre orthographe)'
-                    : 'empty {} (provide explicit rules when ready)'}
-              </p>
-            </div>
-          ))}
+          {languages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Aucune langue configurée pour le moment.
+            </p>
+          ) : (
+            languages.map((lang) => {
+              const canEditLanguage =
+                Boolean(userId) &&
+                isLanguageStaff(roleContext, lang.id, ['steward']);
+              const canManageCategories =
+                Boolean(userId) &&
+                isLanguageStaff(roleContext, lang.id, [
+                  'moderator',
+                  'steward',
+                ]);
+              const foldingEntries = Object.entries(lang.search_folding ?? {});
+
+              return (
+                <div
+                  key={lang.id}
+                  className="rounded-xl border border-border bg-background p-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="text-base font-semibold text-foreground">
+                          {lang.name}
+                        </span>
+                        {lang.native_name && lang.native_name !== lang.name && (
+                          <span className="font-target text-muted-foreground">
+                            ({lang.native_name})
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {lang.country} · {lang.region} ·{' '}
+                        {STATUS_LABELS[lang.status] ?? lang.status} ·{' '}
+                        {lang.license}
+                      </p>
+                    </div>
+
+                    {(canEditLanguage || canManageCategories) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canEditLanguage && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[40px]"
+                            onClick={() =>
+                              setActivePanel({
+                                type: 'edit-language',
+                                language: lang,
+                              })
+                            }
+                          >
+                            <Pencil
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Modifier</span>
+                          </Button>
+                        )}
+                        {canManageCategories && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[40px]"
+                            onClick={() =>
+                              setActivePanel({
+                                type: 'categories',
+                                language: lang,
+                              })
+                            }
+                          >
+                            <FolderOpen
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Catégories</span>
+                          </Button>
+                        )}
+                        {canEditLanguage && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[40px]"
+                            onClick={() =>
+                              setActivePanel({
+                                type: 'members',
+                                language: lang,
+                              })
+                            }
+                          >
+                            <Users
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Responsables</span>
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {lang.special_chars.length > 0 && (
+                    <p className="font-target mt-3 text-base text-foreground">
+                      {lang.special_chars
+                        .map((ch) => formatSpecialCharLabel(ch))
+                        .join('  ')}
+                    </p>
+                  )}
+
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Recherche simplifiée :{' '}
+                    {foldingEntries.length > 0
+                      ? foldingEntries
+                          .map(([from, to]) => `${from} → ${to}`)
+                          .join(', ')
+                      : isFr
+                        ? 'aucune règle configurée'
+                        : 'no rules configured'}
+                  </p>
+                </div>
+              );
+            })
+          )}
         </CardContent>
       </Card>
 
@@ -400,8 +620,8 @@ export function AdminPage() {
             </div>
             <CardDescription>
               {isFr
-                ? 'Le trigger SQL prevent_self_role_change et l’API bloquent toute modification de votre propre rôle.'
-                : 'Both the SQL trigger and Express API block self-elevation of your own global role.'}
+                ? 'Seul un administrateur peut modifier le rôle global d’une autre personne.'
+                : 'Only an administrator can change another user’s global role.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -411,7 +631,7 @@ export function AdminPage() {
             >
               <div>
                 <Label htmlFor="admin-target-uid">
-                  {isFr ? 'UUID utilisateur cible' : 'Target user UUID'}
+                  {isFr ? 'Identifiant utilisateur cible' : 'Target user ID'}
                 </Label>
                 <Input
                   id="admin-target-uid"
@@ -433,10 +653,10 @@ export function AdminPage() {
                   }
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
                 >
-                  <option value="contributor">contributor</option>
-                  <option value="moderator">moderator</option>
-                  <option value="admin">admin</option>
-                  <option value="visitor">visitor</option>
+                  <option value="contributor">Contributeur</option>
+                  <option value="moderator">Modérateur</option>
+                  <option value="admin">Administrateur</option>
+                  <option value="visitor">Visiteur</option>
                 </select>
               </div>
               <div className="flex items-end">

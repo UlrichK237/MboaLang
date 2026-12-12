@@ -186,3 +186,98 @@ export interface AdminDashboardStats {
   recentReviews: Review[];
 }
 
+export interface CreateLanguageInput {
+  code: string;
+  name: string;
+  native_name?: string;
+  country: string;
+  region: string;
+  description?: string;
+  special_chars?: string[];
+  search_folding?: Record<string, string>;
+  license?: string;
+  status?: 'draft' | 'active';
+}
+
+export interface UpdateLanguageInput {
+  code?: string;
+  name?: string;
+  native_name?: string;
+  country?: string;
+  region?: string;
+  description?: string;
+  special_chars?: string[];
+  search_folding?: Record<string, string>;
+  license?: string;
+  status?: LanguageStatus;
+}
+
+export interface CreateCategoryInput {
+  language_id: string;
+  slug?: string;
+  name_fr: string;
+  name_en?: string;
+  parent_id?: string | null;
+}
+
+export interface UpdateCategoryInput {
+  name_fr?: string;
+  name_en?: string;
+  slug?: string;
+  parent_id?: string | null;
+}
+
+export interface LanguageMember {
+  user_id: string;
+  display_name: string;
+  email_masked: string;
+  role: LanguageMemberRole;
+}
+
+export interface SuggestedTheme {
+  slug: string;
+  name_fr: string;
+  name_en: string;
+}
+
+export const SUGGESTED_THEMES: readonly SuggestedTheme[] = [
+  {slug: 'salutations', name_fr: 'Salutations', name_en: 'Greetings'},
+  {slug: 'famille', name_fr: 'Famille', name_en: 'Family'},
+  {slug: 'nombres', name_fr: 'Nombres', name_en: 'Numbers'},
+  {slug: 'couleurs', name_fr: 'Couleurs', name_en: 'Colors'},
+  {slug: 'animaux', name_fr: 'Animaux', name_en: 'Animals'},
+  {slug: 'corps-humain', name_fr: 'Corps humain', name_en: 'Human body'},
+  {slug: 'nourriture', name_fr: 'Nourriture', name_en: 'Food'},
+  {slug: 'maison', name_fr: 'Maison', name_en: 'Home'},
+  {slug: 'nature', name_fr: 'Nature', name_en: 'Nature'},
+  {slug: 'temps', name_fr: 'Temps', name_en: 'Time'},
+] as const;
+
+export const LANGUAGE_LICENSES = [
+  'CC BY-SA 4.0',
+  'CC BY 4.0',
+  'CC BY-NC-SA 4.0',
+] as const;
+
+export const COMMON_AFRICAN_SPECIAL_CHARS = [
+  'ɛ',
+  'ɔ',
+  'ŋ',
+  'ɓ',
+  'ɗ',
+  'ə',
+  'ʉ',
+  'ɑ',
+  'ɩ',
+  'ʋ',
+  'ɲ',
+  'ɣ',
+  'ʔ',
+  '́',
+  '̀',
+  '̂',
+  '̌',
+  '̄',
+] as const;
+
+

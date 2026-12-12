@@ -9,13 +9,27 @@ import type {
   AttachAudioInput,
   AudioRecording,
   Category,
+  CreateCategoryInput,
   CreateEntryInput,
+  CreateLanguageInput,
   Entry,
   Language,
+  LanguageMember,
+  LanguageMemberRole,
   Review,
+  UpdateCategoryInput,
+  UpdateLanguageInput,
 } from './types';
 import {foldForSearch, normalizeNFC} from './unicode';
-import {audioUploadMetadataSchema, createEntrySchema} from './validation';
+import {
+  audioUploadMetadataSchema,
+  createCategorySchema,
+  createEntrySchema,
+  createLanguageSchema,
+  slugifyCategoryName,
+  updateCategorySchema,
+  updateLanguageSchema,
+} from './validation';
 
 const EXAMPLE_LANGUAGES: Language[] = [
   {
@@ -141,26 +155,317 @@ const INITIAL_EXAMPLE_ENTRIES: Entry[] = [
   },
 ];
 
+interface PreviewUserAccount {
+  user_id: string;
+  display_name: string;
+  email: string;
+}
+
+const PREVIEW_ACCOUNTS: PreviewUserAccount[] = [
+  {
+    user_id: 'local-preview-user',
+    display_name: 'Responsable [EXEMPLE]',
+    email: 'admin@exemple.local',
+  },
+  {
+    user_id: 'local-preview-moderator',
+    display_name: 'Modérateur [EXEMPLE]',
+    email: 'moderateur@exemple.local',
+  },
+  {
+    user_id: 'local-preview-contributor',
+    display_name: 'Contributeur [EXEMPLE]',
+    email: 'contributeur@exemple.local',
+  },
+];
+
+function maskEmail(email: string): string {
+  const [localPart, domainPart] = email.split('@');
+  if (!localPart || !domainPart) return '***';
+  return `${localPart.slice(0, 1)}***@${domainPart}`;
+}
+
 export class LocalPreviewRepository implements LexiconRepository {
   public readonly mode = 'local-preview' as const;
   private languages: Language[];
   private categories: Category[];
   private entries: Entry[];
   private reviews: Review[] = [];
+  private membersByLanguage: Map<
+    string,
+    Array<{user_id: string; display_name: string; email_masked: string; role: LanguageMemberRole}>
+  >;
 
   constructor(seedEntries: Entry[] = INITIAL_EXAMPLE_ENTRIES) {
     this.languages = [...EXAMPLE_LANGUAGES];
     this.categories = [...EXAMPLE_CATEGORIES];
     this.entries = seedEntries.map((entry) => structuredClone(entry));
+    this.membersByLanguage = new Map([
+      [
+        'lang-exemple-1',
+        [
+          {
+            user_id: 'local-preview-user',
+            display_name: 'Responsable [EXEMPLE]',
+            email_masked: maskEmail('admin@exemple.local'),
+            role: 'steward',
+          },
+        ],
+      ],
+    ]);
   }
 
   async listLanguages(): Promise<Language[]> {
-    return structuredClone(this.languages);
+    return structuredClone(
+      this.languages.filter((lang) => lang.status === 'active'),
+    );
+  }
+
+  async listManageableLanguages(): Promise<Language[]> {
+    return structuredClone(
+      [...this.languages].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  async createLanguage(input: CreateLanguageInput): Promise<Language> {
+    const parsed = createLanguageSchema.parse(input);
+    const duplicate = this.languages.some(
+      (l) => l.code.toLowerCase() === parsed.code.toLowerCase(),
+    );
+    if (duplicate) {
+      throw new Error('Ce code est déjà utilisé par une autre langue.');
+    }
+
+    const lang: Language = {
+      id: `lang-${crypto.randomUUID()}`,
+      code: parsed.code,
+      name: parsed.name,
+      native_name: normalizeNFC(parsed.native_name || '') || parsed.name,
+      country: parsed.country,
+      region: parsed.region,
+      description: parsed.description ?? '',
+      special_chars: parsed.special_chars ?? [],
+      search_folding: parsed.search_folding ?? {},
+      license: parsed.license ?? 'CC BY-SA 4.0',
+      status: parsed.status ?? 'draft',
+    };
+    this.languages.push(lang);
+    this.membersByLanguage.set(lang.id, [
+      {
+        user_id: 'local-preview-user',
+        display_name: 'Responsable [EXEMPLE]',
+        email_masked: maskEmail('admin@exemple.local'),
+        role: 'steward',
+      },
+    ]);
+    return structuredClone(lang);
+  }
+
+  async updateLanguage(
+    id: string,
+    input: UpdateLanguageInput,
+  ): Promise<Language> {
+    const parsed = updateLanguageSchema.parse(input);
+    const idx = this.languages.findIndex((l) => l.id === id);
+    if (idx < 0) {
+      throw new Error('Langue introuvable.');
+    }
+    if (
+      parsed.code !== undefined &&
+      this.languages.some(
+        (l) => l.id !== id && l.code.toLowerCase() === parsed.code!.toLowerCase(),
+      )
+    ) {
+      throw new Error('Ce code est déjà utilisé par une autre langue.');
+    }
+
+    const current = this.languages[idx];
+    const nextFolding = parsed.search_folding ?? current.search_folding;
+    const updated: Language = {
+      ...current,
+      code: parsed.code ?? current.code,
+      name: parsed.name ?? current.name,
+      native_name:
+        parsed.native_name !== undefined
+          ? normalizeNFC(parsed.native_name) || parsed.name || current.name
+          : current.native_name,
+      country: parsed.country ?? current.country,
+      region: parsed.region ?? current.region,
+      description: parsed.description ?? current.description,
+      special_chars: parsed.special_chars ?? current.special_chars,
+      search_folding: nextFolding,
+      license: parsed.license ?? current.license,
+      status: parsed.status ?? current.status,
+    };
+    this.languages[idx] = updated;
+
+    if (parsed.search_folding !== undefined) {
+      for (const entry of this.entries) {
+        if (entry.language_id !== id) continue;
+        entry.headword_folded = foldForSearch(entry.headword, nextFolding);
+        for (const sense of entry.senses) {
+          for (const tr of sense.translations) {
+            tr.text_folded = foldForSearch(tr.text, nextFolding);
+          }
+        }
+      }
+    }
+
+    return structuredClone(updated);
   }
 
   async listCategories(languageId: string): Promise<Category[]> {
     return structuredClone(
-      this.categories.filter((cat) => cat.language_id === languageId),
+      this.categories
+        .filter((cat) => cat.language_id === languageId)
+        .sort((a, b) => a.name_fr.localeCompare(b.name_fr)),
+    );
+  }
+
+  async createCategory(input: CreateCategoryInput): Promise<Category> {
+    const parsed = createCategorySchema.parse(input);
+    const nameFr = normalizeNFC(parsed.name_fr);
+    const nameEn = normalizeNFC(parsed.name_en ?? '') || nameFr;
+    const slug = parsed.slug
+      ? slugifyCategoryName(parsed.slug)
+      : slugifyCategoryName(nameFr);
+
+    const duplicate = this.categories.some(
+      (c) => c.language_id === parsed.language_id && c.slug === slug,
+    );
+    if (duplicate) {
+      throw new Error('Cette catégorie existe déjà pour cette langue.');
+    }
+
+    const created: Category = {
+      id: `cat-${crypto.randomUUID()}`,
+      language_id: parsed.language_id,
+      slug,
+      name_fr: nameFr,
+      name_en: nameEn,
+      parent_id: parsed.parent_id ?? null,
+    };
+    this.categories.push(created);
+    return structuredClone(created);
+  }
+
+  async updateCategory(
+    id: string,
+    input: UpdateCategoryInput,
+  ): Promise<Category> {
+    const parsed = updateCategorySchema.parse(input);
+    const idx = this.categories.findIndex((c) => c.id === id);
+    if (idx < 0) {
+      throw new Error('Catégorie introuvable.');
+    }
+    const current = this.categories[idx];
+    const nextFr =
+      parsed.name_fr !== undefined ? normalizeNFC(parsed.name_fr) : current.name_fr;
+    const nextEn =
+      parsed.name_en !== undefined
+        ? normalizeNFC(parsed.name_en) || nextFr
+        : current.name_en;
+    const nextSlug =
+      parsed.slug !== undefined
+        ? slugifyCategoryName(parsed.slug)
+        : current.slug;
+
+    const updated: Category = {
+      ...current,
+      name_fr: nextFr,
+      name_en: nextEn,
+      slug: nextSlug,
+      parent_id:
+        parsed.parent_id !== undefined ? parsed.parent_id : current.parent_id,
+    };
+    this.categories[idx] = updated;
+    return structuredClone(updated);
+  }
+
+  async countCategoryEntries(categoryId: string): Promise<number> {
+    return this.entries.filter((e) => e.category_id === categoryId).length;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    this.categories = this.categories.filter((c) => c.id !== id);
+    for (const entry of this.entries) {
+      if (entry.category_id === id) {
+        entry.category_id = null;
+      }
+    }
+  }
+
+  async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
+    return structuredClone(this.membersByLanguage.get(languageId) ?? []);
+  }
+
+  async addLanguageMemberByEmail(
+    languageId: string,
+    email: string,
+    role: LanguageMemberRole,
+  ): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    const account = PREVIEW_ACCOUNTS.find(
+      (a) => a.email.toLowerCase() === normalized,
+    );
+    if (!account) {
+      throw new Error(
+        "Aucun compte pour cet e-mail : la personne doit d'abord s'inscrire",
+      );
+    }
+
+    const list = this.membersByLanguage.get(languageId) ?? [];
+    const existingIdx = list.findIndex((m) => m.user_id === account.user_id);
+    const nextMember: LanguageMember = {
+      user_id: account.user_id,
+      display_name: account.display_name,
+      email_masked: maskEmail(account.email),
+      role,
+    };
+    if (existingIdx >= 0) {
+      list[existingIdx] = nextMember;
+    } else {
+      list.push(nextMember);
+    }
+    this.membersByLanguage.set(languageId, list);
+  }
+
+  async updateLanguageMemberRole(
+    languageId: string,
+    userId: string,
+    role: LanguageMemberRole,
+  ): Promise<void> {
+    const list = this.membersByLanguage.get(languageId) ?? [];
+    const idx = list.findIndex((m) => m.user_id === userId);
+    if (idx < 0) {
+      throw new Error('Membre introuvable.');
+    }
+    if (list[idx].role === 'steward' && role !== 'steward') {
+      const stewardCount = list.filter((m) => m.role === 'steward').length;
+      if (stewardCount <= 1) {
+        throw new Error(
+          'Impossible de retirer le dernier responsable de la langue.',
+        );
+      }
+    }
+    list[idx] = {...list[idx], role};
+    this.membersByLanguage.set(languageId, list);
+  }
+
+  async removeLanguageMember(languageId: string, userId: string): Promise<void> {
+    const list = this.membersByLanguage.get(languageId) ?? [];
+    const target = list.find((m) => m.user_id === userId);
+    if (target?.role === 'steward') {
+      const stewardCount = list.filter((m) => m.role === 'steward').length;
+      if (stewardCount <= 1) {
+        throw new Error(
+          'Impossible de retirer le dernier responsable de la langue.',
+        );
+      }
+    }
+    this.membersByLanguage.set(
+      languageId,
+      list.filter((m) => m.user_id !== userId),
     );
   }
 

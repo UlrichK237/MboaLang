@@ -160,7 +160,198 @@ BEGIN
   IF NOT v_rl_denied OR NOT v_fold_denied THEN
     RAISE EXCEPTION 'ECHEC test 4 : l''exécution anon aurait dû échouer (rate_limit=%, folding=%)', v_rl_denied, v_fold_denied;
   END IF;
-  RAISE NOTICE 'OK [4/4] : accès anon refusé sur consume_rate_limit et recompute_language_folding.';
+  RAISE NOTICE 'OK [4/8] : accès anon refusé sur consume_rate_limit et recompute_language_folding.';
+END $$;
+
+-- 5. Un admin crée une langue
+DO $$
+DECLARE
+  v_lang_id uuid;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.languages (code, name, native_name, country, region, description, status)
+  VALUES ('langue-test-l0', 'Langue Test L0', 'Langue Test L0', 'Cameroun', 'Littoral', 'Test L0', 'active')
+  RETURNING id INTO v_lang_id;
+
+  RESET role;
+
+  IF v_lang_id IS NULL THEN
+    RAISE EXCEPTION 'ECHEC test 5 : l''administrateur doit pouvoir créer une langue.';
+  END IF;
+  RAISE NOTICE 'OK [5/8] : un admin crée une langue.';
+END $$;
+
+-- 6. Un code invalide est rejeté (contrainte languages_code_format)
+DO $$
+DECLARE
+  v_invalid_rejected boolean := false;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.languages (code, name, native_name, country, region)
+    VALUES ('Code Invalide!', 'Langue Invalide', 'Langue Invalide', 'Cameroun', 'Centre');
+  EXCEPTION
+    WHEN check_violation THEN
+      v_invalid_rejected := true;
+  END;
+
+  RESET role;
+
+  IF NOT v_invalid_rejected THEN
+    RAISE EXCEPTION 'ECHEC test 6 : le code langue invalide aurait dû être rejeté par languages_code_format !';
+  END IF;
+  RAISE NOTICE 'OK [6/8] : code langue invalide rejeté.';
+END $$;
+
+-- 7. Un contributeur et anon sont refusés sur add_language_member_by_email et list_language_members
+DO $$
+DECLARE
+  v_lang_id uuid;
+  v_anon_add_denied boolean := false;
+  v_anon_list_denied boolean := false;
+  v_contrib_add_denied boolean := false;
+  v_contrib_list_denied boolean := false;
+BEGIN
+  SELECT id INTO v_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  IF has_function_privilege('anon', 'public.add_language_member_by_email(uuid, text, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ECHEC test 7 : anon conserve EXECUTE sur add_language_member_by_email';
+  END IF;
+  IF has_function_privilege('anon', 'public.list_language_members(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ECHEC test 7 : anon conserve EXECUTE sur list_language_members';
+  END IF;
+
+  PERFORM set_config('role', 'anon', true);
+
+  BEGIN
+    PERFORM public.add_language_member_by_email(v_lang_id, 'test-contrib-1@mboalang.invalid', 'moderator');
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_anon_add_denied := true;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.list_language_members(v_lang_id);
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_anon_list_denied := true;
+  END;
+
+  RESET role;
+
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    PERFORM public.add_language_member_by_email(v_lang_id, 'test-contrib-2@mboalang.invalid', 'contributor');
+  EXCEPTION
+    WHEN others THEN
+      IF SQLERRM LIKE '%Droits insuffisants%' THEN
+        v_contrib_add_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.list_language_members(v_lang_id);
+  EXCEPTION
+    WHEN others THEN
+      IF SQLERRM LIKE '%Droits insuffisants%' THEN
+        v_contrib_list_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  RESET role;
+
+  IF NOT v_anon_add_denied OR NOT v_anon_list_denied OR NOT v_contrib_add_denied OR NOT v_contrib_list_denied THEN
+    RAISE EXCEPTION 'ECHEC test 7 : refus attendu (anon_add=%, anon_list=%, contrib_add=%, contrib_list=%)',
+      v_anon_add_denied, v_anon_list_denied, v_contrib_add_denied, v_contrib_list_denied;
+  END IF;
+  RAISE NOTICE 'OK [7/8] : contributeur et anon refusés sur add_language_member_by_email et list_language_members.';
+END $$;
+
+-- 8. Un responsable (steward) crée une catégorie mais ne peut pas créer une nouvelle langue
+DO $$
+DECLARE
+  v_lang_id uuid;
+  v_cat_id uuid;
+  v_lang_insert_denied boolean := false;
+BEGIN
+  SELECT id INTO v_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  -- L'administrateur nomme test-contrib-1 responsable (steward) de la langue
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  PERFORM public.add_language_member_by_email(v_lang_id, 'test-contrib-1@mboalang.invalid', 'steward');
+  RESET role;
+
+  -- Passage dans la session du responsable (global_role = 'contributor', steward sur v_lang_id)
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.categories (language_id, slug, name_fr, name_en)
+  VALUES (v_lang_id, 'salutations-test', 'Salutations Test', 'Greetings Test')
+  RETURNING id INTO v_cat_id;
+
+  IF v_cat_id IS NULL THEN
+    RESET role;
+    RAISE EXCEPTION 'ECHEC test 8 : le responsable doit pouvoir créer une catégorie sur sa langue.';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.languages (code, name, native_name, country, region)
+    VALUES ('autre-langue-steward', 'Autre Langue', 'Autre Langue', 'Cameroun', 'Ouest');
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_lang_insert_denied := true;
+  END;
+
+  RESET role;
+
+  IF NOT v_lang_insert_denied THEN
+    RAISE EXCEPTION 'ECHEC test 8 : un responsable non admin ne doit pas pouvoir créer une nouvelle langue.';
+  END IF;
+  RAISE NOTICE 'OK [8/8] : un responsable crée une catégorie mais ne peut pas créer une nouvelle langue.';
 END $$;
 
 ROLLBACK;

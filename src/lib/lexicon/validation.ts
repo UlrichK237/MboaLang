@@ -88,3 +88,211 @@ export const audioUploadMetadataSchema = z.object({
   consent_at: z.string().datetime().optional(),
   consent_version: z.string().min(1).max(32).optional(),
 });
+
+export const LANGUAGE_CODE_REGEX = /^[a-z0-9][a-z0-9-]{1,30}$/;
+
+function slugifyAscii(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-');
+}
+
+export function generateLanguageCode(frenchName: string): string {
+  const cleaned = slugifyAscii(frenchName).slice(0, 31).replace(/-+$/g, '');
+  if (!cleaned) return '';
+  if (cleaned.length === 1) return `${cleaned}-1`;
+  return cleaned;
+}
+
+export function slugifyCategoryName(nameFr: string): string {
+  const cleaned = slugifyAscii(nameFr).slice(0, 60).replace(/-+$/g, '');
+  return cleaned || 'theme';
+}
+
+export function validateLanguageCode(
+  code: string,
+  existingLanguages: Array<{id?: string; code: string}>,
+  currentId?: string,
+): string | null {
+  const normalized = code.trim();
+  if (!LANGUAGE_CODE_REGEX.test(normalized)) {
+    return 'Le code doit contenir entre 2 et 31 caractères (lettres minuscules sans accent, chiffres ou tirets).';
+  }
+  const duplicate = existingLanguages.some(
+    (l) => l.id !== currentId && l.code.toLowerCase() === normalized.toLowerCase(),
+  );
+  if (duplicate) {
+    return 'Ce code est déjà utilisé par une autre langue.';
+  }
+  return null;
+}
+
+export function normalizeSpecialCharsList(chars: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const ch of chars) {
+    const normalized = ch.trim().normalize('NFC');
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  return out;
+}
+
+export function validateSingleCharacterOrMark(
+  input: string,
+): {ok: true; value: string} | {ok: false; error: string} {
+  const normalized = input.trim().normalize('NFC');
+  if (!normalized) {
+    return {ok: false, error: 'Saisissez un caractère ou un signe tonal.'};
+  }
+  if (/\s/.test(normalized)) {
+    return {
+      ok: false,
+      error: 'Un seul caractère sans espace est autorisé.',
+    };
+  }
+
+  // Standalone combining mark (e.g. U+0301)
+  if (/^[\p{Mn}\p{Mc}]$/u.test(normalized)) {
+    return {ok: true, value: normalized};
+  }
+
+  // Check single grapheme cluster using Intl.Segmenter when available
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter('fr', {granularity: 'grapheme'});
+    const segments = Array.from(segmenter.segment(normalized));
+    if (segments.length !== 1) {
+      return {
+        ok: false,
+        error:
+          'Entrez un seul caractère (ou une lettre avec son accent) à la fois.',
+      };
+    }
+    return {ok: true, value: normalized};
+  }
+
+  const codepoints = Array.from(normalized);
+  if (codepoints.length === 1) {
+    return {ok: true, value: normalized};
+  }
+  if (
+    codepoints.length >= 2 &&
+    codepoints.slice(1).every((cp) => /\p{Mn}|\p{Mc}/u.test(cp))
+  ) {
+    return {ok: true, value: normalized};
+  }
+  return {
+    ok: false,
+    error:
+      'Entrez un seul caractère (ou une lettre avec son accent) à la fois.',
+  };
+}
+
+export function validateSearchFoldingPairs(
+  pairs: Array<{from: string; to: string}>,
+): {ok: true; table: Record<string, string>} | {ok: false; error: string} {
+  const table: Record<string, string> = {};
+  for (const pair of pairs) {
+    const from = pair.from.trim().normalize('NFC');
+    const to = pair.to.trim().normalize('NFC');
+    if (!from && !to) continue;
+    if (!from || !to) {
+      return {
+        ok: false,
+        error:
+          'Chaque règle doit indiquer la lettre spéciale ET la lettre simple correspondante.',
+      };
+    }
+    if (Object.prototype.hasOwnProperty.call(table, from)) {
+      return {
+        ok: false,
+        error: `La lettre « ${from} » est déjà définie dans la liste.`,
+      };
+    }
+    table[from] = to;
+  }
+  return {ok: true, table};
+}
+
+export const createLanguageSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(
+      LANGUAGE_CODE_REGEX,
+      'Code invalide (2 à 31 caractères : minuscules sans accent, chiffres, tirets).',
+    ),
+  name: nfcString.pipe(
+    z.string().min(1, 'Le nom en français est obligatoire.').max(120),
+  ),
+  native_name: nfcString.pipe(z.string().max(120)).optional().default(''),
+  country: nfcString.pipe(
+    z.string().min(1, 'Le pays est obligatoire.').max(120),
+  ),
+  region: nfcString.pipe(
+    z.string().min(1, 'La région ou zone est obligatoire.').max(160),
+  ),
+  description: nfcString.pipe(z.string().max(500)).optional().default(''),
+  special_chars: z
+    .array(z.string())
+    .optional()
+    .default([])
+    .transform((arr) => normalizeSpecialCharsList(arr)),
+  search_folding: z.record(z.string(), z.string()).optional().default({}),
+  license: z.string().trim().min(1).max(80).optional().default('CC BY-SA 4.0'),
+  status: z.enum(['draft', 'active']).optional().default('draft'),
+});
+
+export const updateLanguageSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(
+      LANGUAGE_CODE_REGEX,
+      'Code invalide (2 à 31 caractères : minuscules sans accent, chiffres, tirets).',
+    )
+    .optional(),
+  name: nfcString.pipe(
+    z.string().min(1, 'Le nom en français est obligatoire.').max(120),
+  ).optional(),
+  native_name: nfcString.pipe(z.string().max(120)).optional(),
+  country: nfcString.pipe(
+    z.string().min(1, 'Le pays est obligatoire.').max(120),
+  ).optional(),
+  region: nfcString.pipe(
+    z.string().min(1, 'La région ou zone est obligatoire.').max(160),
+  ).optional(),
+  description: nfcString.pipe(z.string().max(500)).optional(),
+  special_chars: z
+    .array(z.string())
+    .transform((arr) => normalizeSpecialCharsList(arr))
+    .optional(),
+  search_folding: z.record(z.string(), z.string()).optional(),
+  license: z.string().trim().min(1).max(80).optional(),
+  status: z.enum(['draft', 'active', 'archived']).optional(),
+});
+
+export const createCategorySchema = z.object({
+  language_id: z.string().min(1),
+  slug: z.string().trim().max(80).optional(),
+  name_fr: nfcString.pipe(
+    z.string().min(1, 'Le nom en français est obligatoire.').max(120),
+  ),
+  name_en: nfcString.pipe(z.string().max(120)).optional(),
+  parent_id: z.string().nullable().optional().default(null),
+});
+
+export const updateCategorySchema = z.object({
+  slug: z.string().trim().max(80).optional(),
+  name_fr: nfcString.pipe(
+    z.string().min(1, 'Le nom en français est obligatoire.').max(120),
+  ).optional(),
+  name_en: nfcString.pipe(z.string().max(120)).optional(),
+  parent_id: z.string().nullable().optional(),
+});
+

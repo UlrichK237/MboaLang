@@ -251,6 +251,33 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
         },
       ],
       listCategories: async () => [],
+      listManageableLanguages: async () => [],
+      createLanguage: async () => {
+        throw new Error('not used');
+      },
+      updateLanguage: async () => {
+        throw new Error('not used');
+      },
+      createCategory: async () => {
+        throw new Error('not used');
+      },
+      updateCategory: async () => {
+        throw new Error('not used');
+      },
+      deleteCategory: async () => {
+        throw new Error('not used');
+      },
+      countCategoryEntries: async () => 0,
+      listLanguageMembers: async () => [],
+      addLanguageMemberByEmail: async () => {
+        throw new Error('not used');
+      },
+      updateLanguageMemberRole: async () => {
+        throw new Error('not used');
+      },
+      removeLanguageMember: async () => {
+        throw new Error('not used');
+      },
       searchEntries: async () => [],
       getEntryById: async () => null,
       createEntry: async () => {
