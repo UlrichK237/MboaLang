@@ -65,6 +65,62 @@ async function resolveEntryAndLanguage(entryId: string): Promise<{
   return {entry, language};
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export async function resolveActiveLanguagesForSitemap(): Promise<
+  Array<{id: string}>
+> {
+  if (!isServerSupabaseConfigured()) {
+    const preview = new LocalPreviewRepository();
+    const languages = await preview.listLanguages();
+    return languages
+      .filter((lang) => lang.status === 'active')
+      .map((lang) => ({id: lang.id}));
+  }
+
+  const client = createAnonSupabaseClient();
+  const {data, error} = await client
+    .from('languages')
+    .select('id')
+    .eq('status', 'active')
+    .order('name', {ascending: true});
+  if (error || !data) {
+    return [];
+  }
+  return data.map((row) => ({id: String(row.id)}));
+}
+
+export function buildSitemapXml(
+  baseUrl: string,
+  activeLanguages: Array<{id: string}>,
+): string {
+  const normalizedBase = baseUrl.replace(/\/+$/, '');
+  const urls = [
+    `${normalizedBase}/`,
+    `${normalizedBase}/dictionnaire`,
+    `${normalizedBase}/contribuer`,
+    `${normalizedBase}/a-propos`,
+    `${normalizedBase}/legal`,
+    ...activeLanguages.map(
+      (lang) =>
+        `${normalizedBase}/dictionnaire?lang=${encodeURIComponent(lang.id)}`,
+    ),
+  ];
+
+  const entriesXml = urls
+    .map((loc) => `  <url>\n    <loc>${escapeXml(loc)}</loc>\n  </url>`)
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entriesXml}\n</urlset>\n`;
+}
+
 export interface ProcessAudioUploadParams {
   userClient: NonNullable<Express.Request['supabase']>;
   serviceClientFactory?: () => ReturnType<typeof createPrivilegedServiceClient>;
@@ -203,13 +259,105 @@ export async function processAudioUpload(
   }
 }
 
-export function createApp() {
+export function resolveSupabaseOrigin(rawUrl?: string): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function buildCspDirectives(supabaseUrlRaw?: string) {
+  const supabaseOrigin = resolveSupabaseOrigin(
+    supabaseUrlRaw ??
+      process.env.VITE_SUPABASE_URL ??
+      process.env.SUPABASE_URL,
+  );
+  const supabaseWsOrigin = supabaseOrigin
+    ? supabaseOrigin.replace(/^http/, 'ws')
+    : null;
+
+  return {
+    defaultSrc: ["'self'"],
+    baseUri: ["'self'"],
+    objectSrc: ["'none'"],
+    frameAncestors: ["'self'"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'", "'unsafe-inline'"],
+    fontSrc: ["'self'", 'data:'],
+    imgSrc: [
+      "'self'",
+      'data:',
+      'blob:',
+      ...(supabaseOrigin ? [supabaseOrigin] : []),
+    ],
+    mediaSrc: [
+      "'self'",
+      'blob:',
+      'data:',
+      ...(supabaseOrigin ? [supabaseOrigin] : []),
+    ],
+    connectSrc: [
+      "'self'",
+      ...(supabaseOrigin && supabaseWsOrigin
+        ? [supabaseOrigin, supabaseWsOrigin]
+        : []),
+    ],
+    workerSrc: ["'self'", 'blob:'],
+    manifestSrc: ["'self'"],
+    formAction: ["'self'"],
+  };
+}
+
+export const globalErrorHandler: express.ErrorRequestHandler = (
+  err,
+  req,
+  res,
+  next,
+) => {
+  console.error('[MboaLang Server Error]', {
+    method: req.method,
+    path: req.path,
+    error: err instanceof Error ? err.message : String(err),
+    stack: err instanceof Error ? err.stack : undefined,
+  });
+
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  if (req.path.startsWith('/api/')) {
+    res.status(500).json({error: 'Une erreur interne est survenue.'});
+    return;
+  }
+
+  res.status(500).send('Une erreur interne est survenue.');
+};
+
+export interface CreateAppOptions {
+  isProd?: boolean;
+  attachErrorHandler?: boolean;
+  supabaseUrl?: string;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
+  const isProd = options.isProd ?? process.env.NODE_ENV === 'production';
   app.set('trust proxy', 1);
-  // En-têtes de sécurité HTTP (CSP et COEP désactivés pour préserver Vite HMR, Google Fonts, Supabase Storage et audio blob:)
+
+  // CSP active en production, désactivée uniquement en développement pour Vite HMR
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: isProd
+        ? {directives: buildCspDirectives(options.supabaseUrl)}
+        : false,
       crossOriginEmbedderPolicy: false,
     }),
   );
@@ -475,14 +623,34 @@ export function createApp() {
     }
   });
 
+  app.get('/sitemap.xml', apiReadLimiter, async (req, res, next) => {
+    try {
+      const configuredBase = (process.env.APP_URL ?? '').trim();
+      const host = req.get('host');
+      const baseUrl =
+        configuredBase || (host ? `${req.protocol}://${host}` : 'http://localhost:3000');
+      const activeLanguages = await resolveActiveLanguagesForSitemap();
+      res
+        .status(200)
+        .set('Content-Type', 'application/xml; charset=utf-8')
+        .send(buildSitemapXml(baseUrl, activeLanguages));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  if (options.attachErrorHandler !== false) {
+    app.use(globalErrorHandler);
+  }
+
   return app;
 }
 
 async function startServer() {
-  const app = createApp();
+  const isProd = process.env.NODE_ENV === 'production';
+  const app = createApp({isProd, attachErrorHandler: false});
   const httpServer = http.createServer(app);
   const port = Number(process.env.PORT || 3000);
-  const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
@@ -509,8 +677,14 @@ async function startServer() {
           rawHtml,
         );
         const {entry, language} = await resolveEntryAndLanguage(req.params.id);
-        const canonical = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-        const meta = buildEntryOpenGraphMeta(entry, language, canonical);
+        const origin = `${req.protocol}://${req.get('host')}`;
+        const canonical = `${origin}${req.originalUrl}`;
+        const meta = buildEntryOpenGraphMeta(
+          entry,
+          language,
+          canonical,
+          `${origin}/og-image.png`,
+        );
         res
           .status(200)
           .set('Content-Type', 'text/html')
@@ -568,20 +742,30 @@ async function startServer() {
     app.use(express.static(distDir, {index: false}));
 
     // Injection dynamique Open Graph en production sur /entry/:id
-    app.get('/entry/:id', async (req, res) => {
-      const indexHtmlPath = path.join(distDir, 'index.html');
-      if (!fs.existsSync(indexHtmlPath)) {
-        res.status(404).send('Build output not found.');
-        return;
+    app.get('/entry/:id', async (req, res, next) => {
+      try {
+        const indexHtmlPath = path.join(distDir, 'index.html');
+        if (!fs.existsSync(indexHtmlPath)) {
+          res.status(404).send('Build output not found.');
+          return;
+        }
+        const rawHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+        const {entry, language} = await resolveEntryAndLanguage(req.params.id);
+        const origin = `${req.protocol}://${req.get('host')}`;
+        const canonical = `${origin}${req.originalUrl}`;
+        const meta = buildEntryOpenGraphMeta(
+          entry,
+          language,
+          canonical,
+          `${origin}/og-image.png`,
+        );
+        res
+          .status(200)
+          .set('Content-Type', 'text/html')
+          .send(injectOpenGraphIntoHtml(rawHtml, meta));
+      } catch (err) {
+        next(err);
       }
-      const rawHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
-      const {entry, language} = await resolveEntryAndLanguage(req.params.id);
-      const canonical = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-      const meta = buildEntryOpenGraphMeta(entry, language, canonical);
-      res
-        .status(200)
-        .set('Content-Type', 'text/html')
-        .send(injectOpenGraphIntoHtml(rawHtml, meta));
     });
 
     app.get('*', (_req, res) => {
@@ -593,6 +777,8 @@ async function startServer() {
       }
     });
   }
+
+  app.use(globalErrorHandler);
 
   httpServer.listen(port, '0.0.0.0', () => {
     console.log(`MboaLang Express server listening on http://0.0.0.0:${port}`);

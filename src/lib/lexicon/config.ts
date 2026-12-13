@@ -8,3 +8,16 @@ export function isSupabaseConfigured(): boolean {
       key.trim().length > 0,
   );
 }
+
+export function isMissingProductionConfig(
+  isProd: boolean = import.meta.env.PROD,
+): boolean {
+  return Boolean(isProd) && !isSupabaseConfigured();
+}
+
+export function isLocalPreviewAllowed(
+  isProd: boolean = import.meta.env.PROD,
+): boolean {
+  return !isProd && !isSupabaseConfigured();
+}
+

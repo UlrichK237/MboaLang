@@ -1,5 +1,6 @@
-import {Moon, RotateCcw, Sun} from 'lucide-react';
+import {Moon, RotateCcw, ShieldAlert, Sun} from 'lucide-react';
 import {useMemo, useState} from 'react';
+import {Link, Navigate} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -9,6 +10,7 @@ import {
 } from '@/src/components/ui/card';
 import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
+import {useAuth} from '@/src/hooks/useAuth';
 import type {ThemeMode} from '@/src/hooks/useTheme';
 import {useI18n} from '@/src/i18n';
 import {inspectCodepoints, normalizeNFC} from '@/src/lib/lexicon/unicode';
@@ -64,6 +66,7 @@ interface TypoTestPageProps {
 
 export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
   const {t} = useI18n();
+  const {loading: authLoading, userId, globalRole} = useAuth();
   const [sampleText, setSampleText] = useState('ɛ́ ɔ̀ ŋ̌ ɓə́ ɗʉ̂ Ɛ̄ Ɔ̃');
   const [weightMode, setWeightMode] = useState<'normal' | 'bold'>('normal');
 
@@ -76,6 +79,45 @@ export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
     () => inspectCodepoints(sampleText, 'NFD'),
     [sampleText],
   );
+
+  if (authLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-24 animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
+      </div>
+    );
+  }
+
+  if (!userId) {
+    return <Navigate to="/connexion?redirect=%2Ftypo-test" replace />;
+  }
+
+  if (globalRole !== 'admin') {
+    return (
+      <div className="mx-auto max-w-xl py-8">
+        <Card data-testid="typo-test-forbidden">
+          <CardHeader>
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+              <CardTitle className="font-display text-xl">
+                Accès réservé aux administrateurs
+              </CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
+            <p>
+              Cet outil technique de test typographique est réservé à
+              l&apos;administration de la plateforme.
+            </p>
+            <Link to="/">
+              <Button variant="outline">Retour à l&apos;accueil</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const insertChar = (ch: string) => {
     setSampleText((prev) => normalizeNFC(prev + ch));

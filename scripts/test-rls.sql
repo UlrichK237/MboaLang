@@ -45,6 +45,16 @@ VALUES
     '{"name":"Test Contributeur 3"}'::jsonb,
     now(),
     now()
+  ),
+  (
+    '44444444-4444-4444-8444-444444444444',
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    'test-contrib-4@mboalang.invalid',
+    '{"name":"Test Contributeur 4"}'::jsonb,
+    now(),
+    now()
   )
 ON CONFLICT (id) DO NOTHING;
 
@@ -577,7 +587,210 @@ BEGIN
     RAISE EXCEPTION 'ECHEC test 13 : après publication admin, le public (anon=%, tiers=%) doit voir la langue.',
       v_anon_count, v_other_contrib_count;
   END IF;
-  RAISE NOTICE 'OK [13/13] : un admin publie la langue et le public la voit.';
+  RAISE NOTICE 'OK [13/15] : un admin publie la langue et le public la voit.';
+END $$;
+
+-- 14. Politiques reviews : contributeur refusé, usurpation de reviewer_id refusée, responsable et admin autorisés
+DO $$
+DECLARE
+  v_entry_id uuid;
+  v_lang_id uuid;
+  v_contrib_insert_denied boolean := false;
+  v_spoof_denied boolean := false;
+  v_contrib_read_count integer;
+  v_steward_review_id uuid;
+  v_admin_review_id uuid;
+BEGIN
+  SELECT id INTO v_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  -- Crée une entrée cible en tant qu'admin
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.entries (language_id, headword, headword_folded, entry_type, source, status, created_by)
+  VALUES (v_lang_id, 'mot-review-test', 'mot-review-test', 'word', 'communauté', 'pending', '44444444-4444-4444-8444-444444444444')
+  RETURNING id INTO v_entry_id;
+
+  RESET role;
+
+  -- Un simple contributeur (4444...) est refusé en INSERT et ne voit rien en SELECT
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.reviews (target_type, target_id, reviewer_id, decision, comment)
+    VALUES ('entry', v_entry_id, '44444444-4444-4444-8444-444444444444', 'approved', 'Test interdit');
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_contrib_insert_denied := true;
+    WHEN others THEN
+      IF SQLSTATE = '42501' THEN
+        v_contrib_insert_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  RESET role;
+
+  -- Un responsable (1111..., steward sur langue-test-l0) ne peut pas usurper reviewer_id
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.reviews (target_type, target_id, reviewer_id, decision, comment)
+    VALUES ('entry', v_entry_id, '22222222-2222-4222-8222-222222222222', 'approved', 'Usurpation');
+  EXCEPTION
+    WHEN others THEN
+      IF SQLSTATE = '42501' THEN
+        v_spoof_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  -- Le responsable avec son propre reviewer_id réussit
+  INSERT INTO public.reviews (target_type, target_id, reviewer_id, decision, comment)
+  VALUES ('entry', v_entry_id, '11111111-1111-4111-8111-111111111111', 'approved', 'OK steward')
+  RETURNING id INTO v_steward_review_id;
+
+  RESET role;
+
+  -- L'admin réussit aussi avec son propre reviewer_id
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.reviews (target_type, target_id, reviewer_id, decision, comment)
+  VALUES ('entry', v_entry_id, '22222222-2222-4222-8222-222222222222', 'rejected', 'Test admin')
+  RETURNING id INTO v_admin_review_id;
+
+  RESET role;
+
+  -- Vérifier que le contributeur 4444 ne lit aucune review
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  SELECT count(*) INTO v_contrib_read_count FROM public.reviews;
+  RESET role;
+
+  IF NOT v_contrib_insert_denied OR NOT v_spoof_denied OR v_contrib_read_count <> 0 OR v_steward_review_id IS NULL OR v_admin_review_id IS NULL THEN
+    RAISE EXCEPTION 'ECHEC test 14 : reviews RLS (contrib_denied=%, spoof_denied=%, read_count=%, steward=%, admin=%)',
+      v_contrib_insert_denied, v_spoof_denied, v_contrib_read_count, v_steward_review_id, v_admin_review_id;
+  END IF;
+  RAISE NOTICE 'OK [14/15] : reviews refuse contributeur et usurpation de reviewer_id, autorise responsable et admin.';
+END $$;
+
+-- 15. Entrées d'une langue en brouillon : un responsable non admin ne peut pas insérer directement en validated
+DO $$
+DECLARE
+  v_draft_lang_id uuid;
+  v_active_lang_id uuid;
+  v_steward_validated_on_draft_denied boolean := false;
+  v_steward_pending_entry_id uuid;
+  v_admin_validated_entry_id uuid;
+  v_steward_active_validated_id uuid;
+BEGIN
+  SELECT id INTO v_draft_lang_id FROM public.languages WHERE code = 'prop-lang-2';
+  SELECT id INTO v_active_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  -- 3333... est steward sur prop-lang-2 (status = 'draft')
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.entries (language_id, headword, headword_folded, entry_type, source, status, created_by)
+    VALUES (v_draft_lang_id, 'mot-draft-valide', 'mot-draft-valide', 'word', 'cahier', 'validated', '33333333-3333-4333-8333-333333333333');
+  EXCEPTION
+    WHEN others THEN
+      IF SQLSTATE = '42501' THEN
+        v_steward_validated_on_draft_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  -- En revanche il peut insérer en pending sur sa langue en brouillon
+  INSERT INTO public.entries (language_id, headword, headword_folded, entry_type, source, status, created_by)
+  VALUES (v_draft_lang_id, 'mot-draft-pending', 'mot-draft-pending', 'word', 'cahier', 'pending', '33333333-3333-4333-8333-333333333333')
+  RETURNING id INTO v_steward_pending_entry_id;
+
+  RESET role;
+
+  -- Un responsable sur langue ACTIVE peut insérer en validated
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.entries (language_id, headword, headword_folded, entry_type, source, status, created_by)
+  VALUES (v_active_lang_id, 'mot-active-valide', 'mot-active-valide', 'word', 'cahier', 'validated', '11111111-1111-4111-8111-111111111111')
+  RETURNING id INTO v_steward_active_validated_id;
+
+  RESET role;
+
+  -- Un admin global peut insérer en validated même sur une langue en brouillon
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.entries (language_id, headword, headword_folded, entry_type, source, status, created_by)
+  VALUES (v_draft_lang_id, 'mot-admin-draft', 'mot-admin-draft', 'word', 'cahier', 'validated', '22222222-2222-4222-8222-222222222222')
+  RETURNING id INTO v_admin_validated_entry_id;
+
+  RESET role;
+
+  IF NOT v_steward_validated_on_draft_denied OR v_steward_pending_entry_id IS NULL OR v_steward_active_validated_id IS NULL OR v_admin_validated_entry_id IS NULL THEN
+    RAISE EXCEPTION 'ECHEC test 15 : entries sur langue brouillon (denied=%, pending=%, active_steward=%, admin=%)',
+      v_steward_validated_on_draft_denied, v_steward_pending_entry_id, v_steward_active_validated_id, v_admin_validated_entry_id;
+  END IF;
+  RAISE NOTICE 'OK [15/15] : entries_insert_contributor bloque validated sur langue brouillon pour non-admin.';
 END $$;
 
 ROLLBACK;

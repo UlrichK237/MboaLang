@@ -576,7 +576,7 @@ export function QuickEntryPage() {
   }
 
   return (
-    <div className="space-y-6" onKeyDown={handleKeyDown}>
+    <div className="space-y-6">
       {/* En-tête de poste de numérisation */}
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
@@ -649,7 +649,9 @@ export function QuickEntryPage() {
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Formulaire principal compact */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <form
+          onKeyDown={handleKeyDown}
           onSubmit={(e) => void handleSaveAndNext(e)}
           className="space-y-5 lg:col-span-8"
         >
@@ -787,7 +789,6 @@ export function QuickEntryPage() {
                   }
                   placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
                   className="font-target min-h-[48px] text-xl font-bold"
-                  autoFocus
                 />
 
                 {/* Avertissement non bloquant en cas de doublon */}
@@ -1016,7 +1017,9 @@ export function QuickEntryPage() {
                     {/* Formes liées (jsonb forms) */}
                     <div className="space-y-2 border-t border-border pt-4">
                       <div className="flex items-center justify-between">
-                        <Label>Formes liées (pluriel, conjugaison...)</Label>
+                        <p className="text-sm font-medium leading-none text-foreground">
+                          Formes liées (pluriel, conjugaison...)
+                        </p>
                         <Button
                           type="button"
                           variant="ghost"
@@ -1090,7 +1093,9 @@ export function QuickEntryPage() {
                     {/* Sens supplémentaires */}
                     <div className="space-y-4 border-t border-border pt-4">
                       <div className="flex items-center justify-between">
-                        <Label>Sens supplémentaires</Label>
+                        <p className="text-sm font-medium leading-none text-foreground">
+                          Sens supplémentaires
+                        </p>
                         <Button
                           type="button"
                           variant="ghost"

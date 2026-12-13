@@ -39,7 +39,11 @@ const APP_ROUTES = [
 export const SHELL_PADDING_CLASS = 'px-4 sm:px-6 lg:px-8 xl:px-10';
 
 export function getShellContainerMaxWidthClass(pathname: string): string {
-  if (pathname === '/connexion' || pathname.startsWith('/connexion/')) {
+  if (
+    pathname === '/connexion' ||
+    pathname.startsWith('/connexion/') ||
+    pathname === '/mon-compte'
+  ) {
     return 'max-w-[1600px]';
   }
   if (
@@ -179,7 +183,7 @@ export function LayoutShell({
           </nav>
 
           <div className="flex items-center shrink-0">
-            <Link to="/connexion">
+            <Link to={userId ? '/mon-compte' : '/connexion'}>
               <Button variant={userId ? 'secondary' : 'default'} size="sm">
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 <span>{userId ? globalRole : t.nav.login}</span>
@@ -267,13 +271,6 @@ export function LayoutShell({
                 <Link to="/admin" className="underline hover:text-foreground">
                   {t.nav.admin}
                 </Link>
-                <span aria-hidden="true">·</span>
-                <Link
-                  to="/typo-test"
-                  className="underline hover:text-foreground"
-                >
-                  {t.nav.typoTest}
-                </Link>
               </>
             )}
             <span aria-hidden="true">·</span>
@@ -338,7 +335,10 @@ export function LayoutShell({
           <Info className="h-4 w-4" aria-hidden="true" />
           <span>{t.nav.about}</span>
         </NavLink>
-        <NavLink to="/connexion" className={mobileTabClass}>
+        <NavLink
+          to={userId ? '/mon-compte' : '/connexion'}
+          className={mobileTabClass}
+        >
           <LogIn className="h-4 w-4" aria-hidden="true" />
           <span>{userId ? globalRole : 'Compte'}</span>
         </NavLink>

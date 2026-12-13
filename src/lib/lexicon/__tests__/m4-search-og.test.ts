@@ -144,6 +144,7 @@ describe('M4 · Search exact-first & Open Graph', () => {
       title: 'Test "XSS" <script>alert(1)</script>',
       description: 'Desc & "quote" > <tag>',
       url: 'https://mboalang.example/entry/1?a=1&b="2"',
+      imageUrl: 'https://mboalang.example/og-image.png?v="1"',
     });
 
     expect(escapeHtmlAttr('<script>"&')).toBe('&lt;script&gt;&quot;&amp;');
@@ -156,6 +157,12 @@ describe('M4 · Search exact-first & Open Graph', () => {
     );
     expect(injected).toContain(
       '<meta property="og:url" content="https://mboalang.example/entry/1?a=1&amp;b=&quot;2&quot;" />',
+    );
+    expect(injected).toContain(
+      '<meta property="og:image" content="https://mboalang.example/og-image.png?v=&quot;1&quot;" />',
+    );
+    expect(injected).toContain(
+      '<meta name="twitter:image" content="https://mboalang.example/og-image.png?v=&quot;1&quot;" />',
     );
   });
 });

@@ -532,8 +532,6 @@ export class LocalPreviewRepository implements LexiconRepository {
   async searchEntries(options: SearchEntriesOptions): Promise<Entry[]> {
     const lang = this.languages.find((l) => l.id === options.languageId);
     const folding = lang?.search_folding ?? {};
-    const qRaw = options.query ? normalizeNFC(options.query) : '';
-    const qFolded = qRaw ? foldForSearch(qRaw, folding) : '';
 
     const filtered = this.entries.filter((entry) => {
       if (entry.language_id !== options.languageId) return false;
@@ -566,6 +564,15 @@ export class LocalPreviewRepository implements LexiconRepository {
   async createEntry(input: CreateEntryInput): Promise<Entry> {
     const parsed = createEntrySchema.parse(input);
     const lang = this.languages.find((l) => l.id === parsed.language_id);
+    if (
+      parsed.status === 'validated' &&
+      this.actor.globalRole !== 'admin' &&
+      lang?.status !== 'active'
+    ) {
+      throw new Error(
+        "Une langue en attente de validation ne peut pas recevoir d'entrées publiées directement par un non-administrateur.",
+      );
+    }
     const folding = lang?.search_folding ?? {};
     const now = new Date().toISOString();
     const entryId = `entry-${crypto.randomUUID()}`;

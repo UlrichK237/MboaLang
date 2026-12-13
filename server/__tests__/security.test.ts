@@ -40,8 +40,80 @@ describe('Sécurité serveur Express & Supabase', () => {
     ).toThrow(/non autorisée/);
   });
 
-  it('applique les en-têtes de sécurité helmet sur les réponses Express', async () => {
-    const app = createApp();
+  it('applique les en-têtes de sécurité helmet sur les réponses Express et active la CSP uniquement en production', async () => {
+    const devApp = createApp({isProd: false});
+    const devServer = http.createServer(devApp);
+    await new Promise<void>((resolve) =>
+      devServer.listen(0, '127.0.0.1', resolve),
+    );
+
+    try {
+      const address = devServer.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Port de test introuvable');
+      }
+      const res = await fetch(`http://127.0.0.1:${address.port}/api/health`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+      expect(res.headers.get('content-security-policy')).toBeNull();
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        devServer.close((err) => (err ? reject(err) : resolve())),
+      );
+    }
+
+    const prodApp = createApp({
+      isProd: true,
+      supabaseUrl: 'https://proj.supabase.co',
+    });
+    const prodServer = http.createServer(prodApp);
+    await new Promise<void>((resolve) =>
+      prodServer.listen(0, '127.0.0.1', resolve),
+    );
+
+    try {
+      const address = prodServer.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Port de test introuvable');
+      }
+      const res = await fetch(`http://127.0.0.1:${address.port}/api/health`);
+      expect(res.status).toBe(200);
+      const csp = res.headers.get('content-security-policy') ?? '';
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain('https://proj.supabase.co');
+      expect(csp).not.toContain('fonts.googleapis.com');
+      expect(csp).not.toContain('fonts.gstatic.com');
+      expect(csp).toContain('blob:');
+      expect(csp).toContain('data:');
+
+      const sitemapRes = await fetch(
+        `http://127.0.0.1:${address.port}/sitemap.xml`,
+      );
+      expect(sitemapRes.status).toBe(200);
+      expect(sitemapRes.headers.get('content-type')).toContain(
+        'application/xml',
+      );
+      const sitemapXml = await sitemapRes.text();
+      expect(sitemapXml).toContain('<urlset');
+      expect(sitemapXml).toContain('/dictionnaire?lang=');
+      expect(sitemapXml).not.toContain('/admin');
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        prodServer.close((err) => (err ? reject(err) : resolve())),
+      );
+    }
+  });
+
+  it('journalise les erreurs serveur côté serveur sans exposer de détail technique au client', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp({isProd: true, attachErrorHandler: false});
+    app.get('/api/boom', () => {
+      throw new Error('SQLSTATE 42501 secret_internal_stack_detail');
+    });
+    const {globalErrorHandler} = await import('@/server');
+    app.use(globalErrorHandler);
+
     const server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 
@@ -50,11 +122,15 @@ describe('Sécurité serveur Express & Supabase', () => {
       if (!address || typeof address === 'string') {
         throw new Error('Port de test introuvable');
       }
-      const res = await fetch(`http://127.0.0.1:${address.port}/api/health`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-      expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+      const res = await fetch(`http://127.0.0.1:${address.port}/api/boom`);
+      expect(res.status).toBe(500);
+      const body = (await res.json()) as {error?: string};
+      expect(body.error).toBe('Une erreur interne est survenue.');
+      expect(JSON.stringify(body)).not.toContain('SQLSTATE');
+      expect(JSON.stringify(body)).not.toContain('secret_internal_stack_detail');
+      expect(errorSpy).toHaveBeenCalled();
     } finally {
+      errorSpy.mockRestore();
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
       );

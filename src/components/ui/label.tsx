@@ -5,6 +5,7 @@ export const Label = React.forwardRef<
   HTMLLabelElement,
   React.LabelHTMLAttributes<HTMLLabelElement>
 >(({className, ...props}, ref) => (
+  // eslint-disable-next-line jsx-a11y/label-has-associated-control -- Composant générique : htmlFor ou contrôle imbriqué fourni par l'appelant.
   <label
     ref={ref}
     className={cn(

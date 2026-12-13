@@ -78,6 +78,8 @@ export function DictionaryPage() {
     [languages, selectedLanguageId],
   );
 
+  const initialUrlLang = searchParams.get('lang');
+
   // Chargement initial des langues actives (paramètre ?lang=, puis localStorage, puis 1re langue)
   useEffect(() => {
     let active = true;
@@ -87,8 +89,10 @@ export function DictionaryPage() {
         const activeLanguages = langs.filter((l) => l.status === 'active');
         if (!active) return;
         setLanguages(activeLanguages);
-        const urlLang = searchParams.get('lang');
-        const initialId = resolveCurrentLanguageId(activeLanguages, urlLang);
+        const initialId = resolveCurrentLanguageId(
+          activeLanguages,
+          initialUrlLang,
+        );
         if (initialId) {
           setSelectedLanguageId(initialId);
           setStoredCurrentLanguageId(initialId);
@@ -108,7 +112,7 @@ export function DictionaryPage() {
     return () => {
       active = false;
     };
-  }, [repo]);
+  }, [repo, initialUrlLang]);
 
   // Chargement des catégories et de la liste de référence pour l'index alphabétique
   useEffect(() => {

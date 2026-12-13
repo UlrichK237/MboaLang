@@ -774,6 +774,7 @@ export function LanguageWizard({
                 return (
                   <label
                     key={lic}
+                    htmlFor={`lang-license-${lic}`}
                     className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
                       selected
                         ? 'border-primary bg-primary/10'
@@ -781,6 +782,7 @@ export function LanguageWizard({
                     }`}
                   >
                     <input
+                      id={`lang-license-${lic}`}
                       type="radio"
                       name="language-license"
                       value={lic}
@@ -788,12 +790,14 @@ export function LanguageWizard({
                       onChange={() => setLicense(lic)}
                       className="mt-1 h-4 w-4"
                     />
-                    <div className="text-sm">
-                      <p className="font-medium text-foreground">{info.label}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                    <span className="block text-sm">
+                      <span className="block font-medium text-foreground">
+                        {info.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {info.description}
-                      </p>
-                    </div>
+                      </span>
+                    </span>
                   </label>
                 );
               })}

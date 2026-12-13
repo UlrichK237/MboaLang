@@ -57,7 +57,7 @@
    - `anon` public key → `VITE_SUPABASE_ANON_KEY`
    - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
    - **Connection string → Session pooler (port `5432`, IPv4)** → `SUPABASE_DB_URL`
-2. **Appliquer les 8 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
+2. **Appliquer les 10 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
    1. `supabase/migrations/202612100001_extensions_and_functions.sql`
    2. `supabase/migrations/202612100002_core_schema_and_triggers.sql`
    3. `supabase/migrations/202612100003_rls_policies_and_storage.sql`
@@ -66,9 +66,16 @@
    6. `supabase/migrations/202612110002_nfc_extra_fields.sql`
    7. `supabase/migrations/202612120001_language_admin.sql`
    8. `supabase/migrations/202612130001_language_proposals.sql`
-3. **Configurer l’authentification** dans *Authentication → Providers* :
+   9. `supabase/migrations/202612140001_fix_reviews_policy.sql`
+   10. `supabase/migrations/202612140002_draft_language_entries_policy.sql`
+3. **Configurer l’authentification** dans *Authentication → Providers* et *Authentication → URL Configuration* :
    - Activer **Email** (avec confirmation par e-mail selon votre préférence).
-   - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth et ajouter `<APP_URL>/connexion` dans les Redirect URLs autorisées).
+   - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth).
+   - Dans **Authentication → URL Configuration**, définir la **Site URL** (`<APP_URL>`) et ajouter dans **Redirect URLs** :
+     - `<APP_URL>/connexion`
+     - `<APP_URL>/connexion/nouveau-mot-de-passe`
+     - `http://localhost:3000/connexion` (pour le développement local)
+     - `http://localhost:3000/connexion/nouveau-mot-de-passe` (pour la réinitialisation locale)
 4. **Créer votre compte administrateur initial** :
    - Inscrivez-vous dans l’application sur `/connexion`.
    - Dans le SQL Editor Supabase, passez votre profil en `admin` (le trigger `prevent_self_role_change` autorise le rôle Postgres de la console/service_role) :

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /moderation
+Disallow: /import
+Disallow: /saisie-rapide
+Disallow: /typo-test
+Disallow: /mon-compte
+Disallow: /connexion/nouveau-mot-de-passe
+
+Sitemap: /sitemap.xml

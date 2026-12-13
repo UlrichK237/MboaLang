@@ -82,6 +82,9 @@ export function AdminPage() {
   );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [reviewingLangId, setReviewingLangId] = useState<string | null>(null);
+  const [pendingEntryCounts, setPendingEntryCounts] = useState<
+    Record<string, number>
+  >({});
 
   const [targetUserId, setTargetUserId] = useState('');
   const [targetRole, setTargetRole] = useState<GlobalRole>('moderator');
@@ -126,6 +129,30 @@ export function AdminPage() {
       active = false;
     };
   }, [repo]);
+
+  useEffect(() => {
+    if (!canPublish || pendingLanguages.length === 0) {
+      setPendingEntryCounts({});
+      return;
+    }
+    let active = true;
+    void Promise.all(
+      pendingLanguages.map(async (lang) => {
+        try {
+          const langStats = await repo.getAdminStats(lang.id);
+          return [lang.id, langStats.totalEntries] as const;
+        } catch {
+          return [lang.id, 0] as const;
+        }
+      }),
+    ).then((pairs) => {
+      if (!active) return;
+      setPendingEntryCounts(Object.fromEntries(pairs));
+    });
+    return () => {
+      active = false;
+    };
+  }, [canPublish, pendingLanguages, repo]);
 
   useEffect(() => {
     let active = true;
@@ -344,9 +371,30 @@ export function AdminPage() {
                               .join('  ')
                           : 'aucune lettre spéciale sélectionnée'}
                       </p>
+                      <p
+                        data-testid={`pending-language-entries-count-${lang.id}`}
+                        className="text-xs text-muted-foreground"
+                      >
+                        Entrées saisies :{' '}
+                        <span className="font-medium tabular-nums text-foreground">
+                          {pendingEntryCounts[lang.id] ?? 0}
+                        </span>
+                      </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/moderation?lang=${encodeURIComponent(lang.id)}`}
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-[44px]"
+                        >
+                          <span>Relire les entrées</span>
+                        </Button>
+                      </Link>
                       <Button
                         type="button"
                         size="sm"
@@ -910,30 +958,32 @@ export function AdminPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-display text-xl">
-                {t.home.typoCardTitle}
-              </CardTitle>
-              <CardDescription>{t.home.typoCardDesc}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="rounded-lg border border-border bg-background p-4">
-                <p className="font-target text-2xl leading-relaxed tracking-wide text-foreground">
-                  ɛ ɔ ŋ ɓ ɗ ə ʉ · ɛ́ ɔ̀ ŋ̌ ə̂ ʉ̄
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Charis SIL · NFC · clair &amp; sombre
-                </p>
-              </div>
-              <Link to="/typo-test">
-                <Button variant="secondary" size="sm">
-                  <span>{t.actions.openTypoTest}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          {canPublish && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-display text-xl">
+                  {t.home.typoCardTitle}
+                </CardTitle>
+                <CardDescription>{t.home.typoCardDesc}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg border border-border bg-background p-4">
+                  <p className="font-target text-2xl leading-relaxed tracking-wide text-foreground">
+                    ɛ ɔ ŋ ɓ ɗ ə ʉ · ɛ́ ɔ̀ ŋ̌ ə̂ ʉ̄
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Charis SIL · NFC · clair &amp; sombre
+                  </p>
+                </div>
+                <Link to="/typo-test">
+                  <Button variant="secondary" size="sm">
+                    <span>{t.actions.openTypoTest}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
         </section>
       )}
     </div>

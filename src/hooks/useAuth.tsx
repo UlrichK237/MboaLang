@@ -14,6 +14,84 @@ import type {UserRoleContext} from '@/src/lib/lexicon/permissions';
 import type {GlobalRole, LanguageMemberRole} from '@/src/lib/lexicon/types';
 import {getBrowserSupabaseClient} from '@/src/lib/supabase/client';
 
+export class AuthActionError extends Error {
+  public readonly code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = 'AuthActionError';
+    this.code = code;
+  }
+}
+
+export function mapSupabaseAuthError(
+  rawMessage: string,
+  locale: 'fr' | 'en' = 'fr',
+): {message: string; code?: string} {
+  const normalized = rawMessage.toLowerCase();
+  if (normalized.includes('email not confirmed')) {
+    return {
+      code: 'email_not_confirmed',
+      message:
+        locale === 'fr'
+          ? 'Adresse e-mail non confirmée. Vérifiez votre boîte mail ou renvoyez l’e-mail de confirmation.'
+          : 'Email address not confirmed yet. Check your inbox or resend the confirmation email.',
+    };
+  }
+  if (
+    normalized.includes('invalid login credentials') ||
+    normalized.includes('invalid credentials')
+  ) {
+    return {
+      code: 'invalid_credentials',
+      message:
+        locale === 'fr'
+          ? 'Adresse e-mail ou mot de passe incorrect.'
+          : 'Incorrect email or password.',
+    };
+  }
+  if (normalized.includes('user already registered')) {
+    return {
+      code: 'user_already_registered',
+      message:
+        locale === 'fr'
+          ? 'Un compte existe déjà avec cette adresse e-mail.'
+          : 'An account already exists with this email address.',
+    };
+  }
+  if (normalized.includes('password should be at least')) {
+    return {
+      code: 'weak_password',
+      message:
+        locale === 'fr'
+          ? 'Le mot de passe doit contenir au moins 8 caractères.'
+          : 'Password must be at least 8 characters.',
+    };
+  }
+  if (
+    normalized.includes('auth session missing') ||
+    normalized.includes('expired') ||
+    normalized.includes('otp_expired')
+  ) {
+    return {
+      code: 'session_missing',
+      message:
+        locale === 'fr'
+          ? 'Lien expiré ou session invalide. Demandez un nouveau lien de réinitialisation.'
+          : 'Expired link or invalid session. Request a new password reset link.',
+    };
+  }
+  if (normalized.includes('rate limit') || normalized.includes('too many')) {
+    return {
+      code: 'rate_limited',
+      message:
+        locale === 'fr'
+          ? 'Trop de tentatives. Patientez un moment avant de réessayer.'
+          : 'Too many attempts. Please wait a moment before trying again.',
+    };
+  }
+  return {message: rawMessage};
+}
+
 export interface AuthState {
   mode: 'supabase' | 'local-preview';
   loading: boolean;
@@ -28,7 +106,10 @@ export interface AuthState {
     email: string,
     password: string,
     displayName: string,
-  ) => Promise<void>;
+  ) => Promise<{needsConfirmation: boolean}>;
+  resendConfirmationEmail: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string | null>;
@@ -49,31 +130,37 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
     Array<{language_id: string; role: LanguageMemberRole}>
   >([]);
 
-  const loadSupabaseProfile = useCallback(async (uid: string, userEmail: string | null) => {
-    const client = getBrowserSupabaseClient();
-    if (!client) return;
+  const loadSupabaseProfile = useCallback(
+    async (uid: string, userEmail: string | null) => {
+      const client = getBrowserSupabaseClient();
+      if (!client) return;
 
-    const {data: profile} = await client
-      .from('profiles')
-      .select('display_name, global_role')
-      .eq('id', uid)
-      .maybeSingle();
+      const {data: profile} = await client
+        .from('profiles')
+        .select('display_name, global_role')
+        .eq('id', uid)
+        .maybeSingle();
 
-    const {data: memberRows} = await client
-      .from('language_members')
-      .select('language_id, role')
-      .eq('user_id', uid);
+      const {data: memberRows} = await client
+        .from('language_members')
+        .select('language_id, role')
+        .eq('user_id', uid);
 
-    setUserId(uid);
-    setEmail(userEmail);
-    setDisplayName(
-      profile?.display_name?.trim() || userEmail || 'Contributeur',
-    );
-    setGlobalRole((profile?.global_role as GlobalRole | undefined) ?? 'contributor');
-    setMemberships(
-      (memberRows as Array<{language_id: string; role: LanguageMemberRole}>) ?? [],
-    );
-  }, []);
+      setUserId(uid);
+      setEmail(userEmail);
+      setDisplayName(
+        profile?.display_name?.trim() || userEmail || 'Contributeur',
+      );
+      setGlobalRole(
+        (profile?.global_role as GlobalRole | undefined) ?? 'contributor',
+      );
+      setMemberships(
+        (memberRows as Array<{language_id: string; role: LanguageMemberRole}>) ??
+          [],
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!supabaseReady) {
@@ -124,40 +211,115 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
 
   const signInWithEmail = useCallback(async (addr: string, password: string) => {
     const client = getBrowserSupabaseClient();
-    if (!client) throw new Error('Supabase non configuré.');
+    if (!client) {
+      throw new AuthActionError(
+        'Connexion par e-mail indisponible tant que Supabase n’est pas configuré.',
+      );
+    }
     const {error} = await client.auth.signInWithPassword({
       email: addr,
       password,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      const mapped = mapSupabaseAuthError(error.message);
+      throw new AuthActionError(mapped.message, mapped.code);
+    }
   }, []);
 
   const signUpWithEmail = useCallback(
     async (addr: string, password: string, name: string) => {
       const client = getBrowserSupabaseClient();
-      if (!client) throw new Error('Supabase non configuré.');
-      const {error} = await client.auth.signUp({
+      if (!client) {
+        throw new AuthActionError(
+          'Inscription par e-mail indisponible tant que Supabase n’est pas configuré.',
+        );
+      }
+      const {data, error} = await client.auth.signUp({
         email: addr,
         password,
         options: {
           data: {full_name: name},
+          emailRedirectTo: `${window.location.origin}/connexion`,
         },
       });
-      if (error) throw new Error(error.message);
+      if (error) {
+        const mapped = mapSupabaseAuthError(error.message);
+        throw new AuthActionError(mapped.message, mapped.code);
+      }
+      return {needsConfirmation: !data.session};
     },
     [],
   );
 
+  const resendConfirmationEmail = useCallback(async (addr: string) => {
+    const client = getBrowserSupabaseClient();
+    if (!client) {
+      throw new AuthActionError(
+        'Renvoi indisponible tant que Supabase n’est pas configuré.',
+      );
+    }
+    const {error} = await client.auth.resend({
+      type: 'signup',
+      email: addr,
+      options: {
+        emailRedirectTo: `${window.location.origin}/connexion`,
+      },
+    });
+    if (error) {
+      const mapped = mapSupabaseAuthError(error.message);
+      throw new AuthActionError(mapped.message, mapped.code);
+    }
+  }, []);
+
+  const requestPasswordReset = useCallback(async (addr: string) => {
+    const client = getBrowserSupabaseClient();
+    if (!client) {
+      throw new AuthActionError(
+        'Réinitialisation indisponible tant que Supabase n’est pas configuré.',
+      );
+    }
+    const {error} = await client.auth.resetPasswordForEmail(addr, {
+      redirectTo: `${window.location.origin}/connexion/nouveau-mot-de-passe`,
+    });
+    if (error) {
+      const mapped = mapSupabaseAuthError(error.message);
+      throw new AuthActionError(mapped.message, mapped.code);
+    }
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    const client = getBrowserSupabaseClient();
+    if (!client) {
+      throw new AuthActionError(
+        'Mise à jour indisponible tant que Supabase n’est pas configuré.',
+      );
+    }
+    const {error} = await client.auth.updateUser({
+      password: newPassword,
+    });
+    if (error) {
+      const mapped = mapSupabaseAuthError(error.message);
+      throw new AuthActionError(mapped.message, mapped.code);
+    }
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     const client = getBrowserSupabaseClient();
-    if (!client) throw new Error('Supabase non configuré.');
+    if (!client) {
+      throw new AuthActionError(
+        'Connexion Google indisponible tant que Supabase n’est pas configuré.',
+      );
+    }
     const {error} = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/connexion`,
       },
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      const mapped = mapSupabaseAuthError(error.message);
+      throw new AuthActionError(mapped.message, mapped.code);
+    }
   }, []);
 
   const signOut = useCallback(async () => {
@@ -181,7 +343,7 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
 
   const setPreviewRole = useCallback(
     (role: GlobalRole) => {
-      if (supabaseReady) return;
+      if (supabaseReady || import.meta.env.PROD) return;
       if (role === 'visitor') {
         setUserId(null);
         setDisplayName('Visiteur [EXEMPLE]');
@@ -276,6 +438,9 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       roleContext: {userId, globalRole, memberships},
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
+      requestPasswordReset,
+      updatePassword,
       signInWithGoogle,
       signOut,
       getAccessToken,
@@ -292,6 +457,9 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       memberships,
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
+      requestPasswordReset,
+      updatePassword,
       signInWithGoogle,
       signOut,
       getAccessToken,

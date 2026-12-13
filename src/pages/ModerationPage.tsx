@@ -6,7 +6,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, useSearchParams} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -35,6 +35,9 @@ export function ModerationPage() {
   const {userId, roleContext, getAccessToken} = useAuth();
   const repo = useMemo(() => getLexiconRepository(), []);
   const supabaseReady = isSupabaseConfigured();
+
+  const [searchParams] = useSearchParams();
+  const requestedLanguageId = searchParams.get('lang') ?? '';
 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [selectedLanguageId, setSelectedLanguageId] = useState('');
@@ -84,11 +87,21 @@ export function ModerationPage() {
 
   useEffect(() => {
     let active = true;
-    repo.listLanguages().then((langs) => {
+    repo.listManageableLanguages().then((allLangs) => {
       if (!active) return;
+      const langs = allLangs.filter(
+        (l) => l.status !== 'archived' || l.id === requestedLanguageId,
+      );
       setLanguages(langs);
-      if (langs[0]) {
-        setSelectedLanguageId(langs[0].id);
+      if (
+        requestedLanguageId &&
+        langs.some((l) => l.id === requestedLanguageId)
+      ) {
+        setSelectedLanguageId(requestedLanguageId);
+      } else if (langs[0]) {
+        setSelectedLanguageId((prev) =>
+          prev && langs.some((l) => l.id === prev) ? prev : langs[0]!.id,
+        );
       } else {
         setLoading(false);
       }
@@ -96,7 +109,7 @@ export function ModerationPage() {
     return () => {
       active = false;
     };
-  }, [repo]);
+  }, [repo, requestedLanguageId]);
 
   useEffect(() => {
     if (!selectedLanguageId) return;
@@ -253,6 +266,11 @@ export function ModerationPage() {
             {languages.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name} ({l.native_name})
+                {l.status === 'draft'
+                  ? isFr
+                    ? ' — Brouillon'
+                    : ' — Draft'
+                  : ''}
               </option>
             ))}
           </select>
