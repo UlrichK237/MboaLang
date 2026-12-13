@@ -13,6 +13,8 @@ import {EntryDetailPage} from '@/src/pages/EntryDetailPage';
 import {HomePage} from '@/src/pages/HomePage';
 import {LegalPage} from '@/src/pages/LegalPage';
 import {ModerationPage} from '@/src/pages/ModerationPage';
+import {MyLanguagesPage} from '@/src/pages/MyLanguagesPage';
+import {ProposeLanguagePage} from '@/src/pages/ProposeLanguagePage';
 import {QuickEntryPage} from '@/src/pages/QuickEntryPage';
 import {TypoTestPage} from '@/src/pages/TypoTestPage';
 
@@ -29,6 +31,11 @@ export default function App() {
               <Route path="/dictionnaire" element={<DictionaryPage />} />
               <Route path="/entry/:id" element={<EntryDetailPage />} />
               <Route path="/contribuer" element={<ContributePage />} />
+              <Route
+                path="/langues/proposer"
+                element={<ProposeLanguagePage />}
+              />
+              <Route path="/mes-langues" element={<MyLanguagesPage />} />
               <Route path="/saisie-rapide" element={<QuickEntryPage />} />
               <Route path="/import" element={<BulkImportPage />} />
               <Route path="/moderation" element={<ModerationPage />} />

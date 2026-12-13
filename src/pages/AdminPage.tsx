@@ -2,7 +2,9 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Check,
   CheckCircle2,
+  Clock,
   FileSpreadsheet,
   FolderOpen,
   HardDrive,
@@ -12,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
+  X,
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -34,7 +37,11 @@ import {useAuth} from '@/src/hooks/useAuth';
 import {useStoragePersistence} from '@/src/hooks/useStoragePersistence';
 import {useI18n} from '@/src/i18n';
 import {getLexiconRepository, isSupabaseConfigured} from '@/src/lib/lexicon';
-import {isLanguageStaff} from '@/src/lib/lexicon/permissions';
+import {
+  canProposeLanguage,
+  canPublishLanguage,
+  isLanguageStaff,
+} from '@/src/lib/lexicon/permissions';
 import type {
   AdminDashboardStats,
   GlobalRole,
@@ -58,7 +65,8 @@ const STATUS_LABELS: Record<LanguageStatus, string> = {
 export function AdminPage() {
   const {t, locale} = useI18n();
   const isFr = locale === 'fr';
-  const {userId, globalRole, roleContext, getAccessToken} = useAuth();
+  const {userId, globalRole, roleContext, getAccessToken, refreshMemberships} =
+    useAuth();
   const {status: persistStatus, requestPersistence} = useStoragePersistence();
   const repo = useMemo(() => getLexiconRepository(), []);
   const supabaseReady = isSupabaseConfigured();
@@ -69,10 +77,23 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [activePanel, setActivePanel] = useState<ActivePanel>({type: 'none'});
 
+  const [validationFeedback, setValidationFeedback] = useState<string | null>(
+    null,
+  );
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [reviewingLangId, setReviewingLangId] = useState<string | null>(null);
+
   const [targetUserId, setTargetUserId] = useState('');
   const [targetRole, setTargetRole] = useState<GlobalRole>('moderator');
   const [roleFeedback, setRoleFeedback] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
+
+  const canPropose = canProposeLanguage(roleContext);
+  const canPublish = canPublishLanguage(roleContext);
+  const pendingLanguages = useMemo(
+    () => languages.filter((lang) => lang.status === 'draft'),
+    [languages],
+  );
 
   const hasAnyStaffMembership = roleContext.memberships.some(
     (m) => m.role === 'moderator' || m.role === 'steward',
@@ -132,8 +153,40 @@ export function AdminPage() {
       return next.sort((a, b) => a.name.localeCompare(b.name));
     });
     void refreshLanguages();
+    void refreshMemberships(saved.id);
     if (activePanel.type === 'edit-language') {
       setActivePanel({type: 'none'});
+    }
+  };
+
+  const handleReviewProposal = async (
+    lang: Language,
+    decision: 'active' | 'archived',
+  ) => {
+    setValidationFeedback(null);
+    setValidationError(null);
+    setReviewingLangId(lang.id);
+    try {
+      const updated = await repo.updateLanguage(lang.id, {status: decision});
+      setLanguages((prev) =>
+        prev
+          .map((item) => (item.id === updated.id ? {...item, ...updated} : item))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setValidationFeedback(
+        decision === 'active'
+          ? `« ${lang.name} » a été publiée et est maintenant visible sur l'accueil.`
+          : `« ${lang.name} » a été refusée.`,
+      );
+      await refreshLanguages();
+    } catch (err) {
+      setValidationError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de mettre à jour la proposition.',
+      );
+    } finally {
+      setReviewingLangId(null);
     }
   };
 
@@ -209,6 +262,121 @@ export function AdminPage() {
         >
           <span>Aperçu : rien n&apos;est enregistré en base</span>
         </div>
+      )}
+
+      {/* Panneau Langues à valider (strictement réservé aux administrateurs) */}
+      {canPublish && (
+        <Card
+          data-testid="admin-pending-languages"
+          className="border-gold/40 bg-card"
+        >
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock
+                  className="h-4 w-4 text-gold-ink dark:text-gold"
+                  aria-hidden="true"
+                />
+                <CardTitle className="font-display text-xl">
+                  Langues à valider
+                </CardTitle>
+                <span
+                  data-testid="pending-languages-count"
+                  className="inline-flex min-w-[24px] items-center justify-center rounded-full bg-tint-gold px-2 py-0.5 text-xs font-semibold tabular-nums text-gold-ink dark:text-gold"
+                >
+                  {pendingLanguages.length}
+                </span>
+              </div>
+            </div>
+            <CardDescription>
+              Propositions envoyées par les membres en attente de publication.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {validationError && (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                {validationError}
+              </p>
+            )}
+            {validationFeedback && (
+              <p className="text-sm font-medium text-primary" role="status">
+                {validationFeedback}
+              </p>
+            )}
+
+            {pendingLanguages.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Aucune langue en attente de validation.
+              </p>
+            ) : (
+              pendingLanguages.map((lang) => (
+                <div
+                  key={lang.id}
+                  data-testid={`pending-language-row-${lang.id}`}
+                  className="rounded-xl border border-border bg-background p-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="text-base font-semibold text-foreground">
+                          {lang.name}
+                        </span>
+                        {lang.native_name && lang.native_name !== lang.name && (
+                          <span className="font-target text-muted-foreground">
+                            ({lang.native_name})
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {lang.region} · {lang.country} · Licence : {lang.license}
+                      </p>
+                      <p className="text-xs text-foreground">
+                        Proposé par :{' '}
+                        <span className="font-medium">
+                          {lang.created_by_name || 'Contributeur'}
+                        </span>
+                      </p>
+                      <p className="font-target text-xs text-muted-foreground">
+                        Alphabet proposé :{' '}
+                        {lang.special_chars.length > 0
+                          ? lang.special_chars
+                              .map((ch) => formatSpecialCharLabel(ch))
+                              .join('  ')
+                          : 'aucune lettre spéciale sélectionnée'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={reviewingLangId === lang.id}
+                        className="min-h-[44px]"
+                        onClick={() => void handleReviewProposal(lang, 'active')}
+                      >
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                        <span>Publier</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={reviewingLangId === lang.id}
+                        className="min-h-[44px]"
+                        onClick={() =>
+                          void handleReviewProposal(lang, 'archived')
+                        }
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                        <span>Refuser</span>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {!isStaff && (
@@ -363,6 +531,7 @@ export function AdminPage() {
         <LanguageWizard
           repo={repo}
           existingLanguages={languages}
+          canPublish={canPublish}
           onSaved={handleLanguageSaved}
           onCancel={() => setActivePanel({type: 'none'})}
           onOpenCategories={(lang) =>
@@ -380,6 +549,7 @@ export function AdminPage() {
           repo={repo}
           existingLanguages={languages}
           language={activePanel.language}
+          canPublish={canPublish}
           onSaved={handleLanguageSaved}
           onCancel={() => setActivePanel({type: 'none'})}
         />
@@ -426,14 +596,16 @@ export function AdminPage() {
               </CardDescription>
             </div>
 
-            {globalRole === 'admin' && (
+            {canPropose && (
               <Button
                 type="button"
                 className="min-h-[44px]"
                 onClick={() => setActivePanel({type: 'create-language'})}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Ajouter une langue</span>
+                <span>
+                  {canPublish ? 'Ajouter une langue' : 'Proposer une langue'}
+                </span>
               </Button>
             )}
           </div>

@@ -52,6 +52,9 @@ const ENTRY_SELECT = `
   )
 `;
 
+const LANGUAGE_SELECT =
+  'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status, created_by';
+
 export class SupabaseLexiconRepository implements LexiconRepository {
   public readonly mode = 'supabase' as const;
 
@@ -60,9 +63,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
   async listLanguages(): Promise<Language[]> {
     const {data, error} = await this.client
       .from('languages')
-      .select(
-        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
-      )
+      .select(LANGUAGE_SELECT)
       .eq('status', 'active')
       .order('name', {ascending: true});
 
@@ -75,15 +76,48 @@ export class SupabaseLexiconRepository implements LexiconRepository {
   async listManageableLanguages(): Promise<Language[]> {
     const {data, error} = await this.client
       .from('languages')
-      .select(
-        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
-      )
+      .select(LANGUAGE_SELECT)
       .order('name', {ascending: true});
 
     if (error) {
       throw new Error('Impossible de récupérer la liste des langues.');
     }
-    return (data ?? []) as Language[];
+
+    const languages = (data ?? []) as Language[];
+    const creatorIds = Array.from(
+      new Set(
+        languages
+          .map((l) => l.created_by)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    if (creatorIds.length > 0) {
+      try {
+        const {data: profileRows} = await this.client
+          .from('profiles')
+          .select('id, display_name')
+          .in('id', creatorIds);
+
+        if (Array.isArray(profileRows) && profileRows.length > 0) {
+          const nameById = new Map(
+            (profileRows as Array<{id: string; display_name: string | null}>).map(
+              (p) => [p.id, p.display_name],
+            ),
+          );
+          return languages.map((lang) => ({
+            ...lang,
+            created_by_name: lang.created_by
+              ? (nameById.get(lang.created_by) ?? null)
+              : null,
+          }));
+        }
+      } catch {
+        // Ignore if profiles table is restricted for non-staff
+      }
+    }
+
+    return languages;
   }
 
   async createLanguage(input: CreateLanguageInput): Promise<Language> {
@@ -105,9 +139,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
         license: parsed.license ?? 'CC BY-SA 4.0',
         status: parsed.status ?? 'draft',
       })
-      .select(
-        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
-      )
+      .select(LANGUAGE_SELECT)
       .single();
 
     if (error || !data) {
@@ -152,9 +184,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       .from('languages')
       .update(patch)
       .eq('id', id)
-      .select(
-        'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status',
-      )
+      .select(LANGUAGE_SELECT)
       .single();
 
     if (error || !data) {

@@ -28,6 +28,7 @@ import {
 } from '@/src/components/ui/card';
 import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
+import {setStoredCurrentLanguageId} from '@/src/lib/lexicon/current-language';
 import type {LexiconRepository} from '@/src/lib/lexicon/repository';
 import {
   COMMON_AFRICAN_SPECIAL_CHARS,
@@ -47,6 +48,8 @@ interface LanguageWizardProps {
   repo: LexiconRepository;
   existingLanguages: Language[];
   language?: Language | null;
+  canPublish?: boolean;
+  proposalMode?: boolean;
   onSaved: (saved: Language) => void;
   onCancel: () => void;
   onOpenCategories?: (language: Language) => void;
@@ -86,12 +89,15 @@ export function LanguageWizard({
   repo,
   existingLanguages,
   language = null,
+  canPublish = true,
+  proposalMode = false,
   onSaved,
   onCancel,
   onOpenCategories,
   onOpenMembers,
 }: LanguageWizardProps) {
   const isEditMode = Boolean(language);
+  const isProposalOnly = proposalMode || !canPublish;
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdLanguage, setCreatedLanguage] = useState<Language | null>(null);
 
@@ -250,6 +256,7 @@ export function LanguageWizard({
         });
         onSaved(saved);
       } else {
+        const requestedStatus = isProposalOnly ? 'draft' : (targetStatus ?? 'draft');
         saved = await repo.createLanguage({
           code: code.trim(),
           name: name.trim(),
@@ -260,7 +267,7 @@ export function LanguageWizard({
           special_chars: normalizedChars,
           search_folding: {},
           license,
-          status: targetStatus ?? 'draft',
+          status: requestedStatus,
         });
         onSaved(saved);
         setCreatedLanguage(saved);
@@ -277,22 +284,28 @@ export function LanguageWizard({
   };
 
   if (createdLanguage) {
+    const isPendingProposal = createdLanguage.status === 'draft' && isProposalOnly;
+
     return (
       <Card data-testid="language-created-next-steps">
         <CardHeader>
           <div className="flex items-center gap-2 text-primary">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
             <span className="text-xs font-medium uppercase tracking-wide">
-              Langue enregistrée
+              {isPendingProposal ? 'Proposition envoyée' : 'Langue enregistrée'}
             </span>
           </div>
           <CardTitle className="font-display text-2xl">
-            Et maintenant ?
+            {isPendingProposal
+              ? 'Merci ! Ta langue est en attente de validation'
+              : 'Et maintenant ?'}
           </CardTitle>
           <CardDescription>
-            « {createdLanguage.name} » est prête (
-            {createdLanguage.status === 'active' ? 'publiée' : 'brouillon'}).
-            Choisissez votre prochaine étape :
+            {isPendingProposal
+              ? `« ${createdLanguage.name} » a bien été enregistrée en brouillon pour relecture par un administrateur. Tu es déjà responsable de cette langue : tu peux préparer ses catégories et inviter ton équipe dès maintenant.`
+              : `« ${createdLanguage.name} » est prête (${
+                  createdLanguage.status === 'active' ? 'publiée' : 'brouillon'
+                }). Choisissez votre prochaine étape :`}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
@@ -326,25 +339,38 @@ export function LanguageWizard({
             </span>
           </Button>
 
-          <Link to="/saisie-rapide" className="block">
+          <Link
+            to={isPendingProposal ? '/contribuer' : '/saisie-rapide'}
+            onClick={() => setStoredCurrentLanguageId(createdLanguage.id)}
+            className="block"
+          >
             <Button
               type="button"
               className="h-auto min-h-[60px] w-full flex-col items-start gap-1 p-4 text-left"
             >
               <span className="flex items-center gap-2 font-medium">
                 <PenSquare className="h-4 w-4" aria-hidden="true" />
-                Saisir des mots
+                {isPendingProposal ? 'Ajouter des mots' : 'Saisir des mots'}
               </span>
               <span className="text-xs font-normal opacity-90">
-                Ouvrir le poste de saisie rapide.
+                {isPendingProposal
+                  ? 'Proposer les premiers mots dans le dictionnaire.'
+                  : 'Ouvrir le poste de saisie rapide.'}
               </span>
             </Button>
           </Link>
         </CardContent>
-        <div className="border-t border-border px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-            Retour à la liste des langues
+            {isPendingProposal ? 'Proposer une autre langue' : 'Retour à la liste des langues'}
           </Button>
+          {isPendingProposal && (
+            <Link to="/mes-langues">
+              <Button type="button" variant="outline" size="sm">
+                Voir mes langues
+              </Button>
+            </Link>
+          )}
         </div>
       </Card>
     );
@@ -358,7 +384,9 @@ export function LanguageWizard({
             <CardTitle className="font-display text-2xl">
               {isEditMode
                 ? `Modifier « ${language?.name} »`
-                : 'Ajouter une langue'}
+                : isProposalOnly
+                  ? 'Proposer une langue'
+                  : 'Ajouter une langue'}
             </CardTitle>
             <CardDescription>
               {isEditMode
@@ -368,7 +396,9 @@ export function LanguageWizard({
                       ? 'Identité'
                       : step === 2
                         ? 'Alphabet et signes tonals'
-                        : 'Licence et publication'
+                        : isProposalOnly
+                          ? 'Licence et envoi'
+                          : 'Licence et publication'
                   }`}
             </CardDescription>
           </div>
@@ -784,7 +814,7 @@ export function LanguageWizard({
               </div>
             )}
 
-            {isEditMode && (
+            {isEditMode && canPublish && (
               <div>
                 <Label htmlFor="lang-status-select">Visibilité de la langue</Label>
                 <select
@@ -837,6 +867,15 @@ export function LanguageWizard({
                   >
                     <span>Suivant</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : isProposalOnly ? (
+                  <Button
+                    type="button"
+                    disabled={submitting}
+                    className="min-h-[44px]"
+                    onClick={() => void handleSubmit('draft')}
+                  >
+                    {submitting ? 'Envoi en cours…' : 'Envoyer pour validation'}
                   </Button>
                 ) : (
                   <>

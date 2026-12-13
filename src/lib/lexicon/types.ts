@@ -27,6 +27,8 @@ export interface Language {
   search_folding: Record<string, string>;
   license: string;
   status: LanguageStatus;
+  created_by?: string | null;
+  created_by_name?: string | null;
 }
 
 export interface Category {

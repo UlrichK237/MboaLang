@@ -1,8 +1,8 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {LogOut, ShieldCheck} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
-import {Link} from 'react-router-dom';
+import {Link, useNavigate, useSearchParams} from 'react-router-dom';
 import {z} from 'zod';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -33,9 +33,23 @@ const ROLE_LABELS: Record<GlobalRole, string> = {
   admin: 'Administrateur (saisie rapide, imports, gestion)',
 };
 
+function getSafeRedirectPath(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  if (trimmed === '/connexion' || trimmed.startsWith('/connexion?')) {
+    return null;
+  }
+  return trimmed;
+}
+
 export function AuthPage() {
   const {locale} = useI18n();
   const isFr = locale === 'fr';
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const safeRedirect = getSafeRedirectPath(searchParams.get('redirect'));
+
   const {
     mode,
     userId,
@@ -53,6 +67,12 @@ export function AuthPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (mode === 'supabase' && userId && safeRedirect) {
+      navigate(safeRedirect, {replace: true});
+    }
+  }, [mode, userId, safeRedirect, navigate]);
+
   const {
     register,
     handleSubmit,
@@ -69,6 +89,9 @@ export function AuthPage() {
       if (authTab === 'login') {
         await signInWithEmail(values.email, values.password);
         setFeedback(isFr ? 'Connexion réussie.' : 'Signed in.');
+        if (safeRedirect) {
+          navigate(safeRedirect, {replace: true});
+        }
       } else {
         await signUpWithEmail(
           values.email,
@@ -121,23 +144,50 @@ export function AuthPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {safeRedirect && !userId && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-foreground"
+                >
+                  {isFr
+                    ? 'Connectez-vous pour accéder à la page demandée.'
+                    : 'Sign in to continue to the requested page.'}
+                </p>
+              )}
+
               <div className="flex flex-wrap gap-2">
                 <Link to="/contribuer">
                   <Button variant="outline" size="sm">
                     {isFr ? 'Contribuer' : 'Contribute'}
                   </Button>
                 </Link>
-                <Link to="/saisie-rapide">
-                  <Button variant="outline" size="sm">
-                    {isFr ? 'Saisie rapide' : 'Quick entry'}
-                  </Button>
-                </Link>
+                {userId && (
+                  <>
+                    <Link to="/langues/proposer">
+                      <Button variant="outline" size="sm">
+                        {isFr ? 'Proposer une langue' : 'Propose a language'}
+                      </Button>
+                    </Link>
+                    <Link to="/mes-langues">
+                      <Button variant="outline" size="sm">
+                        {isFr ? 'Mes langues' : 'My languages'}
+                      </Button>
+                    </Link>
+                  </>
+                )}
                 {(globalRole === 'moderator' || globalRole === 'admin') && (
-                  <Link to="/moderation">
-                    <Button variant="outline" size="sm">
-                      {isFr ? 'Modération' : 'Moderation'}
-                    </Button>
-                  </Link>
+                  <>
+                    <Link to="/saisie-rapide">
+                      <Button variant="outline" size="sm">
+                        {isFr ? 'Saisie rapide' : 'Quick entry'}
+                      </Button>
+                    </Link>
+                    <Link to="/moderation">
+                      <Button variant="outline" size="sm">
+                        {isFr ? 'Modération' : 'Moderation'}
+                      </Button>
+                    </Link>
+                  </>
                 )}
                 {globalRole === 'admin' && (
                   <>
@@ -221,7 +271,12 @@ export function AuthPage() {
                   <Button
                     key={role}
                     variant={globalRole === role ? 'default' : 'outline'}
-                    onClick={() => setPreviewRole(role)}
+                    onClick={() => {
+                      setPreviewRole(role);
+                      if (role !== 'visitor' && safeRedirect) {
+                        navigate(safeRedirect, {replace: true});
+                      }
+                    }}
                     className="justify-start"
                   >
                     {role}

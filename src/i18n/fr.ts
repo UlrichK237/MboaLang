@@ -4,6 +4,8 @@ export const fr = {
     home: 'Accueil',
     dictionary: 'Dictionnaire',
     contribute: 'Contribuer',
+    proposeLanguage: 'Proposer une langue',
+    myLanguages: 'Mes langues',
     quickEntry: 'Saisie rapide',
     bulkImport: 'Import',
     moderation: 'Modération',

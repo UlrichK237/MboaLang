@@ -17,6 +17,7 @@ import {useAuth} from '@/src/hooks/useAuth';
 import {useOnlineStatus} from '@/src/hooks/useOnlineStatus';
 import type {ThemeMode} from '@/src/hooks/useTheme';
 import {useI18n} from '@/src/i18n';
+import {canProposeLanguage} from '@/src/lib/lexicon/permissions';
 import {cn} from '@/src/lib/utils';
 
 interface LayoutShellProps {
@@ -27,6 +28,8 @@ interface LayoutShellProps {
 
 const APP_ROUTES = [
   '/contribuer',
+  '/langues/proposer',
+  '/mes-langues',
   '/saisie-rapide',
   '/import',
   '/moderation',
@@ -73,6 +76,7 @@ export function LayoutShell({
       (globalRole === 'admin' ||
         memberships.some((m) => m.role === 'steward')),
   );
+  const canPropose = canProposeLanguage({userId, globalRole});
   const canAccessAdmin = Boolean(
     userId &&
       (globalRole === 'admin' ||
@@ -128,7 +132,7 @@ export function LayoutShell({
 
           <nav
             aria-label="Navigation principale"
-            className="hidden items-center gap-6 md:flex"
+            className="hidden items-center gap-4 overflow-x-auto md:flex lg:gap-5"
           >
             <NavLink to="/" end className={navLinkClass}>
               {t.nav.home}
@@ -139,6 +143,16 @@ export function LayoutShell({
             <NavLink to="/contribuer" className={navLinkClass}>
               {t.nav.contribute}
             </NavLink>
+            {canPropose && (
+              <>
+                <NavLink to="/langues/proposer" className={navLinkClass}>
+                  {t.nav.proposeLanguage}
+                </NavLink>
+                <NavLink to="/mes-langues" className={navLinkClass}>
+                  {t.nav.myLanguages}
+                </NavLink>
+              </>
+            )}
             {canQuickEntry && (
               <NavLink to="/saisie-rapide" className={navLinkClass}>
                 {t.nav.quickEntry}
@@ -210,6 +224,24 @@ export function LayoutShell({
             <span>{t.footer.notice}</span>
             <span aria-hidden="true">·</span>
             <span>{t.footer.license}</span>
+            {canPropose && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to="/langues/proposer"
+                  className="underline hover:text-foreground"
+                >
+                  {t.nav.proposeLanguage}
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to="/mes-langues"
+                  className="underline hover:text-foreground"
+                >
+                  {t.nav.myLanguages}
+                </Link>
+              </>
+            )}
             {canBulkImport && (
               <>
                 <span aria-hidden="true">·</span>

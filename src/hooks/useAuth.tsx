@@ -6,7 +6,10 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {isSupabaseConfigured} from '@/src/lib/lexicon/config';
+import {
+  isSupabaseConfigured,
+  syncLocalPreviewActor,
+} from '@/src/lib/lexicon';
 import type {UserRoleContext} from '@/src/lib/lexicon/permissions';
 import type {GlobalRole, LanguageMemberRole} from '@/src/lib/lexicon/types';
 import {getBrowserSupabaseClient} from '@/src/lib/supabase/client';
@@ -30,6 +33,7 @@ export interface AuthState {
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string | null>;
   setPreviewRole: (role: GlobalRole) => void;
+  refreshMemberships: (addedStewardLanguageId?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -183,11 +187,29 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
         setDisplayName('Visiteur [EXEMPLE]');
         setGlobalRole('visitor');
         setMemberships([]);
+        syncLocalPreviewActor({
+          userId: null,
+          globalRole: 'visitor',
+          displayName: 'Visiteur [EXEMPLE]',
+        });
         return;
       }
-      setUserId('local-preview-user');
+      const nextUserId =
+        role === 'contributor'
+          ? 'local-preview-contributor'
+          : role === 'moderator'
+            ? 'local-preview-moderator'
+            : 'local-preview-user';
+      const nextDisplayName =
+        role === 'contributor'
+          ? 'Contributeur [EXEMPLE]'
+          : role === 'moderator'
+            ? 'Modérateur [EXEMPLE]'
+            : 'Responsable [EXEMPLE]';
+
+      setUserId(nextUserId);
       setEmail(null);
-      setDisplayName(`Aperçu ${role}`);
+      setDisplayName(nextDisplayName);
       setGlobalRole(role);
       setMemberships(
         role === 'admin'
@@ -196,9 +218,51 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
             ? [{language_id: 'lang-exemple-1', role: 'moderator'}]
             : [{language_id: 'lang-exemple-1', role: 'contributor'}],
       );
+      syncLocalPreviewActor({
+        userId: nextUserId,
+        globalRole: role,
+        displayName: nextDisplayName,
+      });
     },
     [supabaseReady],
   );
+
+  const refreshMemberships = useCallback(
+    async (addedStewardLanguageId?: string) => {
+      if (!supabaseReady) {
+        if (addedStewardLanguageId) {
+          setMemberships((prev) => {
+            const filtered = prev.filter(
+              (m) => m.language_id !== addedStewardLanguageId,
+            );
+            return [
+              ...filtered,
+              {language_id: addedStewardLanguageId, role: 'steward'},
+            ];
+          });
+        }
+        return;
+      }
+      if (!userId) return;
+      const client = getBrowserSupabaseClient();
+      if (!client) return;
+      const {data: memberRows} = await client
+        .from('language_members')
+        .select('language_id, role')
+        .eq('user_id', userId);
+      setMemberships(
+        (memberRows as Array<{language_id: string; role: LanguageMemberRole}>) ??
+          [],
+      );
+    },
+    [supabaseReady, userId],
+  );
+
+  useEffect(() => {
+    if (!supabaseReady) {
+      syncLocalPreviewActor({userId, globalRole, displayName});
+    }
+  }, [supabaseReady, userId, globalRole, displayName]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -216,6 +280,7 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       signOut,
       getAccessToken,
       setPreviewRole,
+      refreshMemberships,
     }),
     [
       supabaseReady,
@@ -231,6 +296,7 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       signOut,
       getAccessToken,
       setPreviewRole,
+      refreshMemberships,
     ],
   );
 

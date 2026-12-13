@@ -6,6 +6,8 @@ export const en: Messages = {
     home: 'Home',
     dictionary: 'Dictionary',
     contribute: 'Contribute',
+    proposeLanguage: 'Propose a language',
+    myLanguages: 'My languages',
     quickEntry: 'Quick entry',
     bulkImport: 'Import',
     moderation: 'Moderation',

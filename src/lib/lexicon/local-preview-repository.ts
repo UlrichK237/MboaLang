@@ -13,6 +13,7 @@ import type {
   CreateEntryInput,
   CreateLanguageInput,
   Entry,
+  GlobalRole,
   Language,
   LanguageMember,
   LanguageMemberRole,
@@ -185,12 +186,23 @@ function maskEmail(email: string): string {
   return `${localPart.slice(0, 1)}***@${domainPart}`;
 }
 
+export interface PreviewActor {
+  userId: string | null;
+  globalRole: GlobalRole;
+  displayName: string;
+}
+
 export class LocalPreviewRepository implements LexiconRepository {
   public readonly mode = 'local-preview' as const;
   private languages: Language[];
   private categories: Category[];
   private entries: Entry[];
   private reviews: Review[] = [];
+  private actor: PreviewActor = {
+    userId: 'local-preview-user',
+    globalRole: 'admin',
+    displayName: 'Responsable [EXEMPLE]',
+  };
   private membersByLanguage: Map<
     string,
     Array<{user_id: string; display_name: string; email_masked: string; role: LanguageMemberRole}>
@@ -215,6 +227,14 @@ export class LocalPreviewRepository implements LexiconRepository {
     ]);
   }
 
+  setPreviewActor(actor: PreviewActor): void {
+    this.actor = {...actor};
+  }
+
+  getPreviewActor(): PreviewActor {
+    return {...this.actor};
+  }
+
   async listLanguages(): Promise<Language[]> {
     return structuredClone(
       this.languages.filter((lang) => lang.status === 'active'),
@@ -228,13 +248,41 @@ export class LocalPreviewRepository implements LexiconRepository {
   }
 
   async createLanguage(input: CreateLanguageInput): Promise<Language> {
+    if (!this.actor.userId || this.actor.globalRole === 'visitor') {
+      throw new Error('Authentification requise pour proposer une langue.');
+    }
+
     const parsed = createLanguageSchema.parse(input);
+    const targetStatus = parsed.status ?? 'draft';
+
+    if (this.actor.globalRole !== 'admin') {
+      if (targetStatus !== 'draft') {
+        throw new Error(
+          "Une nouvelle langue est d'abord envoyée en validation : seul un administrateur peut la publier",
+        );
+      }
+      const userDraftCount = this.languages.filter(
+        (l) => l.created_by === this.actor.userId && l.status === 'draft',
+      ).length;
+      if (userDraftCount >= 3) {
+        throw new Error('Tu as déjà 3 langues en attente de validation');
+      }
+    }
+
     const duplicate = this.languages.some(
       (l) => l.code.toLowerCase() === parsed.code.toLowerCase(),
     );
     if (duplicate) {
       throw new Error('Ce code est déjà utilisé par une autre langue.');
     }
+
+    const account = PREVIEW_ACCOUNTS.find(
+      (a) => a.user_id === this.actor.userId,
+    );
+    const creatorName = account?.display_name ?? this.actor.displayName;
+    const creatorEmailMasked = account
+      ? maskEmail(account.email)
+      : 'u***@exemple.local';
 
     const lang: Language = {
       id: `lang-${crypto.randomUUID()}`,
@@ -247,14 +295,16 @@ export class LocalPreviewRepository implements LexiconRepository {
       special_chars: parsed.special_chars ?? [],
       search_folding: parsed.search_folding ?? {},
       license: parsed.license ?? 'CC BY-SA 4.0',
-      status: parsed.status ?? 'draft',
+      status: targetStatus,
+      created_by: this.actor.userId,
+      created_by_name: creatorName,
     };
     this.languages.push(lang);
     this.membersByLanguage.set(lang.id, [
       {
-        user_id: 'local-preview-user',
-        display_name: 'Responsable [EXEMPLE]',
-        email_masked: maskEmail('admin@exemple.local'),
+        user_id: this.actor.userId,
+        display_name: creatorName,
+        email_masked: creatorEmailMasked,
         role: 'steward',
       },
     ]);
@@ -270,6 +320,17 @@ export class LocalPreviewRepository implements LexiconRepository {
     if (idx < 0) {
       throw new Error('Langue introuvable.');
     }
+
+    const current = this.languages[idx];
+    if (this.actor.globalRole !== 'admin') {
+      if (!this.actor.userId || this.actor.globalRole === 'visitor') {
+        throw new Error('Droits insuffisants pour modifier cette langue.');
+      }
+      if (parsed.status === 'active' && current.status !== 'active') {
+        throw new Error('Seul un administrateur peut publier une langue');
+      }
+    }
+
     if (
       parsed.code !== undefined &&
       this.languages.some(
@@ -279,7 +340,6 @@ export class LocalPreviewRepository implements LexiconRepository {
       throw new Error('Ce code est déjà utilisé par une autre langue.');
     }
 
-    const current = this.languages[idx];
     const nextFolding = parsed.search_folding ?? current.search_folding;
     const updated: Language = {
       ...current,

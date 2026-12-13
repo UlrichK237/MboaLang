@@ -78,3 +78,16 @@ export function canChangeGlobalRole(
   // Un administrateur ne peut pas modifier son propre global_role (anti-auto-élévation)
   return actor.userId !== targetUserId;
 }
+
+export function canProposeLanguage(
+  ctx: Pick<UserRoleContext, 'userId' | 'globalRole'>,
+): boolean {
+  return Boolean(ctx.userId && ctx.globalRole !== 'visitor');
+}
+
+export function canPublishLanguage(
+  ctx: Pick<UserRoleContext, 'userId' | 'globalRole'>,
+): boolean {
+  return Boolean(ctx.userId && ctx.globalRole === 'admin');
+}
+

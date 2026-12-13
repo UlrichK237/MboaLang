@@ -35,6 +35,16 @@ VALUES
     '{"name":"Test Contributeur 2"}'::jsonb,
     now(),
     now()
+  ),
+  (
+    '33333333-3333-4333-8333-333333333333',
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    'test-contrib-3@mboalang.invalid',
+    '{"name":"Test Contributeur 3"}'::jsonb,
+    now(),
+    now()
   )
 ON CONFLICT (id) DO NOTHING;
 
@@ -297,7 +307,7 @@ BEGIN
   RAISE NOTICE 'OK [7/8] : contributeur et anon refusés sur add_language_member_by_email et list_language_members.';
 END $$;
 
--- 8. Un responsable (steward) crée une catégorie mais ne peut pas créer une nouvelle langue
+-- 8. Un responsable (steward) crée une catégorie mais ne peut pas créer une nouvelle langue active
 DO $$
 DECLARE
   v_lang_id uuid;
@@ -339,19 +349,235 @@ BEGIN
   END IF;
 
   BEGIN
-    INSERT INTO public.languages (code, name, native_name, country, region)
-    VALUES ('autre-langue-steward', 'Autre Langue', 'Autre Langue', 'Cameroun', 'Ouest');
+    INSERT INTO public.languages (code, name, native_name, country, region, status)
+    VALUES ('autre-langue-steward', 'Autre Langue', 'Autre Langue', 'Cameroun', 'Ouest', 'active');
   EXCEPTION
-    WHEN insufficient_privilege THEN
-      v_lang_insert_denied := true;
+    WHEN others THEN
+      IF SQLSTATE = '42501' OR SQLERRM LIKE '%seul un administrateur peut la publier%' THEN
+        v_lang_insert_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
   END;
 
   RESET role;
 
   IF NOT v_lang_insert_denied THEN
-    RAISE EXCEPTION 'ECHEC test 8 : un responsable non admin ne doit pas pouvoir créer une nouvelle langue.';
+    RAISE EXCEPTION 'ECHEC test 8 : un responsable non admin ne doit pas pouvoir créer une langue active.';
   END IF;
-  RAISE NOTICE 'OK [8/8] : un responsable crée une catégorie mais ne peut pas créer une nouvelle langue.';
+  RAISE NOTICE 'OK [8/13] : un responsable crée une catégorie mais ne peut pas créer une langue active.';
+END $$;
+
+-- 9. Un contributeur propose une langue en draft et en devient automatiquement responsable (steward)
+DO $$
+DECLARE
+  v_prop_lang_id uuid;
+  v_created_by uuid;
+  v_member_role text;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.languages (code, name, native_name, country, region, description, status)
+  VALUES ('prop-lang-1', 'Langue Proposée 1', 'Langue Proposée 1', 'Cameroun', 'Centre', 'Proposition P0', 'draft')
+  RETURNING id, created_by INTO v_prop_lang_id, v_created_by;
+
+  RESET role;
+
+  IF v_prop_lang_id IS NULL OR v_created_by IS DISTINCT FROM '33333333-3333-4333-8333-333333333333' THEN
+    RAISE EXCEPTION 'ECHEC test 9 : le contributeur doit pouvoir créer une langue en draft avec son created_by.';
+  END IF;
+
+  SELECT role INTO v_member_role
+  FROM public.language_members
+  WHERE language_id = v_prop_lang_id
+    AND user_id = '33333333-3333-4333-8333-333333333333';
+
+  IF v_member_role IS DISTINCT FROM 'steward' THEN
+    RAISE EXCEPTION 'ECHEC test 9 : le contributeur doit devenir steward de sa langue (trouvé %).', v_member_role;
+  END IF;
+  RAISE NOTICE 'OK [9/13] : un contributeur crée une langue en draft et devient responsable.';
+END $$;
+
+-- 10. Ce contributeur ne peut pas la créer en active ni la publier (UPDATE -> active)
+DO $$
+DECLARE
+  v_prop_lang_id uuid;
+  v_active_insert_denied boolean := false;
+  v_publish_denied boolean := false;
+BEGIN
+  SELECT id INTO v_prop_lang_id FROM public.languages WHERE code = 'prop-lang-1';
+
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.languages (code, name, native_name, country, region, status)
+    VALUES ('prop-lang-active', 'Langue Active Interdite', 'Langue Active Interdite', 'Cameroun', 'Nord', 'active');
+  EXCEPTION
+    WHEN others THEN
+      IF SQLERRM LIKE '%seul un administrateur peut la publier%' OR SQLSTATE = '42501' THEN
+        v_active_insert_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  BEGIN
+    UPDATE public.languages
+    SET status = 'active'
+    WHERE id = v_prop_lang_id;
+  EXCEPTION
+    WHEN others THEN
+      IF SQLERRM LIKE '%Seul un administrateur peut publier une langue%' OR SQLSTATE = '42501' THEN
+        v_publish_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  RESET role;
+
+  IF NOT v_active_insert_denied OR NOT v_publish_denied THEN
+    RAISE EXCEPTION 'ECHEC test 10 : création en active (%) et publication (%) doivent être refusées au contributeur.',
+      v_active_insert_denied, v_publish_denied;
+  END IF;
+  RAISE NOTICE 'OK [10/13] : un contributeur ne peut ni créer en active ni publier sa langue.';
+END $$;
+
+-- 11. La 4e langue en attente (draft) du même contributeur est refusée
+DO $$
+DECLARE
+  v_fourth_denied boolean := false;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.languages (code, name, native_name, country, region, status)
+  VALUES ('prop-lang-2', 'Langue Proposée 2', 'Langue Proposée 2', 'Cameroun', 'Est', 'draft');
+
+  INSERT INTO public.languages (code, name, native_name, country, region, status)
+  VALUES ('prop-lang-3', 'Langue Proposée 3', 'Langue Proposée 3', 'Cameroun', 'Sud', 'draft');
+
+  BEGIN
+    INSERT INTO public.languages (code, name, native_name, country, region, status)
+    VALUES ('prop-lang-4', 'Langue Proposée 4', 'Langue Proposée 4', 'Cameroun', 'Ouest', 'draft');
+  EXCEPTION
+    WHEN others THEN
+      IF SQLERRM LIKE '%3 langues en attente de validation%' THEN
+        v_fourth_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  RESET role;
+
+  IF NOT v_fourth_denied THEN
+    RAISE EXCEPTION 'ECHEC test 11 : la 4e langue en attente du même contributeur aurait dû être refusée !';
+  END IF;
+  RAISE NOTICE 'OK [11/13] : la 4e langue en attente de validation est refusée.';
+END $$;
+
+-- 12. Un autre contributeur et un visiteur (anon) ne voient pas la langue en draft
+DO $$
+DECLARE
+  v_other_contrib_count integer;
+  v_anon_count integer;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  SELECT count(*) INTO v_other_contrib_count
+  FROM public.languages
+  WHERE code = 'prop-lang-1';
+
+  RESET role;
+
+  PERFORM set_config('role', 'anon', true);
+
+  SELECT count(*) INTO v_anon_count
+  FROM public.languages
+  WHERE code = 'prop-lang-1';
+
+  RESET role;
+
+  IF v_other_contrib_count <> 0 OR v_anon_count <> 0 THEN
+    RAISE EXCEPTION 'ECHEC test 12 : une langue en draft doit être invisible aux tiers (autre=%, anon=%).',
+      v_other_contrib_count, v_anon_count;
+  END IF;
+  RAISE NOTICE 'OK [12/13] : une langue en draft est invisible pour les autres contributeurs et visiteurs.';
+END $$;
+
+-- 13. Un admin publie la langue et le public (anon + tiers) la voit
+DO $$
+DECLARE
+  v_anon_count integer;
+  v_other_contrib_count integer;
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  UPDATE public.languages
+  SET status = 'active'
+  WHERE code = 'prop-lang-1';
+
+  RESET role;
+
+  PERFORM set_config('role', 'anon', true);
+  SELECT count(*) INTO v_anon_count FROM public.languages WHERE code = 'prop-lang-1';
+  RESET role;
+
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  SELECT count(*) INTO v_other_contrib_count FROM public.languages WHERE code = 'prop-lang-1';
+  RESET role;
+
+  IF v_anon_count <> 1 OR v_other_contrib_count <> 1 THEN
+    RAISE EXCEPTION 'ECHEC test 13 : après publication admin, le public (anon=%, tiers=%) doit voir la langue.',
+      v_anon_count, v_other_contrib_count;
+  END IF;
+  RAISE NOTICE 'OK [13/13] : un admin publie la langue et le public la voit.';
 END $$;
 
 ROLLBACK;

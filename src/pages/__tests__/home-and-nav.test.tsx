@@ -113,7 +113,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     expect(container.textContent).toContain('Choisis une langue');
     expect(container.textContent).toContain("Ta langue n'est pas là ?");
     expect(container.textContent).toContain('Propose-la');
-    expect(container.querySelector('a[href="/a-propos#proposer"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/langues/proposer"]')).not.toBeNull();
 
     // Mot du jour masqué s'il n'y a pas encore d'audio validé
     expect(container.textContent).not.toContain('Mot du jour');
@@ -173,6 +173,13 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
 
       expect(container.querySelector('a[href="/dictionnaire"]')).not.toBeNull();
       expect(container.querySelector('a[href="/contribuer"]')).not.toBeNull();
+      if (role === 'visitor') {
+        expect(container.querySelector('a[href="/langues/proposer"]')).toBeNull();
+        expect(container.querySelector('a[href="/mes-langues"]')).toBeNull();
+      } else {
+        expect(container.querySelector('a[href="/langues/proposer"]')).not.toBeNull();
+        expect(container.querySelector('a[href="/mes-langues"]')).not.toBeNull();
+      }
       expect(container.querySelector('a[href="/saisie-rapide"]')).toBeNull();
       expect(container.querySelector('a[href="/import"]')).toBeNull();
       expect(container.querySelector('a[href="/moderation"]')).toBeNull();

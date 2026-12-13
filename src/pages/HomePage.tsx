@@ -379,7 +379,7 @@ export function HomePage() {
 
             {/* Carte en pointillés : "Ta langue n'est pas là ?" -> "Propose-la" */}
             <Link
-              to="/a-propos#proposer"
+              to="/langues/proposer"
               className="group flex min-h-[128px] flex-col justify-between rounded-xl border-2 border-dashed border-border bg-background p-5 transition-colors hover:border-primary/60 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-start justify-between gap-3">
