@@ -56,6 +56,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    window.localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -69,7 +70,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     vi.restoreAllMocks();
   });
 
-  it('affiche un accueil public épuré sans blocs techniques ni [EXEMPLE], avec recherche et compteurs', async () => {
+  it('affiche un accueil multi-langues épuré sans blocs techniques, avec recherche, compteurs et cartes de langues', async () => {
     await act(async () => {
       root.render(
         <I18nProvider>
@@ -94,14 +95,29 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     });
     await flushEffects();
 
+    expect(container.textContent).toContain('LES LANGUES DU CAMEROUN');
     expect(container.textContent).toContain(
-      'Découvrir, écouter et partager nos mots.',
+      'Les langues du Cameroun, à portée de voix.',
     );
-    expect(container.querySelector('#home-search')).not.toBeNull();
-    expect(container.textContent).toContain('Chercher un mot');
+    const searchInput = container.querySelector(
+      '#home-search',
+    ) as HTMLInputElement;
+    expect(searchInput).not.toBeNull();
+    expect(searchInput.getAttribute('placeholder')).toBe(
+      'En français ou dans une langue du Cameroun',
+    );
+    expect(container.textContent).toContain('Chercher');
     expect(container.textContent).toContain('Apporter ma voix');
     expect(container.textContent).toContain('Entrées validées');
-    expect(container.textContent).toContain('Audios');
+    expect(container.textContent).toContain('Voix');
+    expect(container.textContent).toContain('Choisis une langue');
+    expect(container.textContent).toContain("Ta langue n'est pas là ?");
+    expect(container.textContent).toContain('Propose-la');
+    expect(container.querySelector('a[href="/a-propos#proposer"]')).not.toBeNull();
+
+    // Mot du jour masqué s'il n'y a pas encore d'audio validé
+    expect(container.textContent).not.toContain('Mot du jour');
+
     expect(
       container.querySelector('[data-testid="home-validated-entries-count"]')
         ?.textContent,
@@ -111,8 +127,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
         ?.textContent,
     ).toBe('0');
 
-    // Aucun bloc technique ni [EXEMPLE] sur l'accueil public
-    expect(container.textContent).not.toContain('[EXEMPLE]');
+    // Aucun bloc technique sur l'accueil public
     expect(container.textContent).not.toContain('Stockage');
     expect(container.textContent).not.toContain('Vérification des glyphes');
     expect(container.textContent).not.toContain('test typographique');
@@ -123,9 +138,6 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     expect(container.querySelector('a[href="/contribuer"]')).not.toBeNull();
 
     // Soumission de la barre de recherche redirige vers /dictionnaire?q=...
-    const searchInput = container.querySelector(
-      '#home-search',
-    ) as HTMLInputElement;
     const form = container.querySelector('form') as HTMLFormElement;
     await act(async () => {
       setNativeInputValue(searchInput, 'bonjour');

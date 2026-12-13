@@ -204,25 +204,52 @@ export function EntryDetailPage() {
         <div className="space-y-6 lg:col-span-8">
           {/* En-tête lexicale */}
           <header className="rounded-xl border border-border bg-card p-6">
-            <p className="text-xs text-muted-foreground">
-              {language ? `${language.name} (${language.native_name})` : '—'}
-              <span aria-hidden="true"> · </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {language && (
+                <span
+                  data-testid="entry-language-pill"
+                  className="inline-flex items-center rounded-full bg-tint-green px-2.5 py-0.5 text-xs font-semibold text-primary"
+                >
+                  {language.name}
+                </span>
+              )}
+              <span
+                data-testid="entry-status-label"
+                className="font-medium text-foreground"
+              >
+                {entry.status === 'validated'
+                  ? isFr
+                    ? 'Validé'
+                    : 'Validated'
+                  : entry.status === 'pending'
+                    ? isFr
+                      ? 'En attente'
+                      : 'Pending'
+                    : entry.status === 'rejected'
+                      ? isFr
+                        ? 'Refusé'
+                        : 'Rejected'
+                      : isFr
+                        ? 'Brouillon'
+                        : 'Draft'}
+              </span>
+              <span aria-hidden="true">·</span>
               <span>{entry.entry_type}</span>
               {category && (
                 <>
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">·</span>
                   <span>{isFr ? category.name_fr : category.name_en}</span>
                 </>
               )}
               {entry.variant && (
                 <>
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">·</span>
                   <span>{entry.variant}</span>
                 </>
               )}
-              <span aria-hidden="true"> · </span>
+              <span aria-hidden="true">·</span>
               <span>{entry.source}</span>
-            </p>
+            </div>
 
             <h1 className="font-target mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
               {entry.headword}

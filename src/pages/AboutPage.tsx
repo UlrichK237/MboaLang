@@ -1,4 +1,4 @@
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, Mail} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
@@ -11,6 +11,9 @@ export function AboutPage() {
   const {locale} = useI18n();
   const isFr = locale === 'fr';
   const repo = useMemo(() => getLexiconRepository(), []);
+  const contactEmail = (
+    (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) ?? ''
+  ).trim();
 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -40,6 +43,12 @@ export function AboutPage() {
     };
   }, [repo]);
 
+  const mailtoSubject = encodeURIComponent(
+    isFr
+      ? 'Proposition d’ajout de langue sur MboaLang'
+      : 'Proposal to add a language on MboaLang',
+  );
+
   return (
     <div className="space-y-8">
       <div className="border-b border-border pb-6">
@@ -48,8 +57,8 @@ export function AboutPage() {
         </p>
         <h1 className="font-display mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           {isFr
-            ? 'Préserver les langues par la documentation rigoureuse'
-            : 'Preserving languages through rigorous documentation'}
+            ? 'Documenter et transmettre les langues du Cameroun'
+            : 'Documenting and passing on the languages of Cameroon'}
         </h1>
       </div>
 
@@ -68,8 +77,8 @@ export function AboutPage() {
             </p>
             <p className="max-w-prose">
               {isFr
-                ? 'L’architecture est conçue dès le premier jour autour d’une table multi-langues (languages), avec normalisation Unicode NFC, gestion multi-sens (senses), enregistrements vocaux sous consentement explicite du locuteur et licence ouverte configurable (CC BY-SA 4.0 par défaut).'
-                : 'The architecture is built around a multi-language schema from day one, with NFC Unicode normalization, multi-sense entries, voice recordings with explicit speaker consent, and configurable open licensing (CC BY-SA 4.0 by default).'}
+                ? 'MboaLang est conçu pour accueillir toutes les langues du Cameroun dans une même architecture respectueuse des caractères spéciaux, des tons et du consentement vocal explicite sous licence ouverte (CC BY-SA 4.0 par défaut).'
+                : 'MboaLang is built to welcome all languages of Cameroon in a shared architecture supporting special characters, tone marks, and explicit speaker consent under an open license (CC BY-SA 4.0 by default).'}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link to="/dictionnaire">
@@ -164,6 +173,52 @@ export function AboutPage() {
           )}
         </section>
       </div>
+
+      <section
+        id="proposer"
+        aria-labelledby="proposer-heading"
+        className="scroll-mt-8 rounded-xl border border-border bg-card p-6 sm:p-8"
+      >
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink dark:text-gold">
+              {isFr ? 'Nouvelle langue' : 'New language'}
+            </p>
+            <h2
+              id="proposer-heading"
+              className="font-display text-2xl font-semibold tracking-tight"
+            >
+              {isFr
+                ? 'Proposer l’ajout d’une langue du Cameroun'
+                : 'Propose adding a language of Cameroon'}
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {isFr
+                ? 'Vous souhaitez ouvrir un dictionnaire collaboratif pour votre langue et réunir des locuteurs ou chercheurs ? Écrivez à l’équipe de coordination.'
+                : 'Want to open a collaborative dictionary for your language with local speakers or linguists? Contact the coordination team.'}
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            {contactEmail ? (
+              <a href={`mailto:${contactEmail}?subject=${mailtoSubject}`}>
+                <Button size="lg" className="w-full sm:w-auto">
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {isFr ? 'Écrire à l’équipe' : 'Email the team'}
+                  </span>
+                </Button>
+              </a>
+            ) : (
+              <p className="max-w-xs rounded-lg border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
+                {isFr
+                  ? 'Adresse de contact non configurée dans cet environnement (VITE_CONTACT_EMAIL).'
+                  : 'Contact email is not configured in this environment (VITE_CONTACT_EMAIL).'}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

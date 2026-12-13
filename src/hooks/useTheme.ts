@@ -2,14 +2,13 @@ import {useEffect, useState} from 'react';
 
 export type ThemeMode = 'light' | 'dark';
 
+export const THEME_STORAGE_KEY = 'mboalang-theme';
+
 export function useTheme() {
-  const [theme, setTheme] = useState<ThemeMode>(() => {
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
-    const stored = window.localStorage.getItem('mboalang-theme');
-    if (stored === 'dark' || stored === 'light') return stored;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === 'dark' ? 'dark' : 'light';
   });
 
   useEffect(() => {
@@ -26,8 +25,17 @@ export function useTheme() {
         theme === 'dark' ? '#121110' : '#FBF9F5',
       );
     }
-    window.localStorage.setItem('mboalang-theme', theme);
   }, [theme]);
+
+  const setTheme = (next: ThemeMode | ((prev: ThemeMode) => ThemeMode)) => {
+    setThemeState((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(THEME_STORAGE_KEY, resolved);
+      }
+      return resolved;
+    });
+  };
 
   const toggleTheme = () =>
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));

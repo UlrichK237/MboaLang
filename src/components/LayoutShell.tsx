@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import {Link, NavLink, useLocation} from 'react-router-dom';
+import {BrandLogo} from '@/src/components/BrandLogo';
 import {Button} from '@/src/components/ui/button';
 import {useAuth} from '@/src/hooks/useAuth';
 import {useOnlineStatus} from '@/src/hooks/useOnlineStatus';
@@ -114,14 +115,15 @@ export function LayoutShell({
         <div
           className={cn(
             containerClass,
-            'flex h-14 items-center justify-between gap-8',
+            'flex h-14 items-center justify-between gap-3 sm:gap-8',
           )}
         >
           <Link
             to="/"
-            className="font-display whitespace-nowrap shrink-0 rounded-sm text-xl font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t.brand}
+            className="whitespace-nowrap shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t.brand}
+            <BrandLogo variant="full" size={32} />
           </Link>
 
           <nav
@@ -203,6 +205,8 @@ export function LayoutShell({
           )}
         >
           <div className="flex flex-wrap items-center gap-2">
+            <BrandLogo variant="mark" size={24} />
+            <span aria-hidden="true">·</span>
             <span>{t.footer.notice}</span>
             <span aria-hidden="true">·</span>
             <span>{t.footer.license}</span>

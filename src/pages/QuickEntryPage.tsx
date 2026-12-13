@@ -30,6 +30,10 @@ import {useAuth} from '@/src/hooks/useAuth';
 import {useOutbox} from '@/src/hooks/useOutbox';
 import {useStoragePersistence} from '@/src/hooks/useStoragePersistence';
 import {getLexiconRepository} from '@/src/lib/lexicon';
+import {
+  resolveCurrentLanguageId,
+  setStoredCurrentLanguageId,
+} from '@/src/lib/lexicon/current-language';
 import {findDuplicateCandidates} from '@/src/lib/lexicon/duplicates';
 import {
   exportEntriesToCSV,
@@ -141,6 +145,7 @@ export function QuickEntryPage() {
   const [pendingAudio, setPendingAudio] =
     useState<PendingAudioAttachment | null>(null);
   const [audioResetToken, setAudioResetToken] = useState(0);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showMoreFields, setShowMoreFields] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -193,22 +198,39 @@ export function QuickEntryPage() {
   useEffect(() => {
     let active = true;
     async function init() {
-      const langs = await repo.listLanguages();
-      const defaultLangId = langs[0]?.id ?? '';
-      const savedCategory =
-        typeof window !== 'undefined' && defaultLangId
-          ? window.localStorage.getItem(LAST_CATEGORY_PREFIX + defaultLangId) ??
-            ''
-          : '';
-
+      const langs = (await repo.listLanguages()).filter(
+        (l) => l.status === 'active',
+      );
+      const defaultLangId = resolveCurrentLanguageId(langs);
       const savedDraft = await loadDraft<QuickEntryDraft>(DRAFT_KEY);
       if (!active) return;
 
       setLanguages(langs);
-      if (savedDraft && savedDraft.languageId) {
-        setDraft(savedDraft);
+
+      const hasInProgressText = Boolean(
+        savedDraft &&
+          (savedDraft.headword.trim() ||
+            savedDraft.senses.some(
+              (s) => s.translation_fr.trim() || s.translation_en.trim(),
+            )),
+      );
+      const effectiveLangId =
+        hasInProgressText &&
+        savedDraft?.languageId &&
+        langs.some((l) => l.id === savedDraft.languageId)
+          ? savedDraft.languageId
+          : defaultLangId;
+
+      const savedCategory =
+        typeof window !== 'undefined' && effectiveLangId
+          ? window.localStorage.getItem(LAST_CATEGORY_PREFIX + effectiveLangId) ??
+            ''
+          : '';
+
+      if (hasInProgressText && savedDraft) {
+        setDraft({...savedDraft, languageId: effectiveLangId});
       } else {
-        setDraft(createEmptyDraft(defaultLangId, savedCategory));
+        setDraft(createEmptyDraft(effectiveLangId, savedCategory));
       }
       setDraftLoaded(true);
     }
@@ -633,29 +655,57 @@ export function QuickEntryPage() {
         >
           <Card>
             <CardContent className="space-y-5 pt-6">
-              {/* Ligne contexte : Langue, Catégorie mémorisée, Type, Statut */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-language">Langue</Label>
-                  <select
-                    id="qe-language"
-                    value={draft.languageId}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        languageId: e.target.value,
-                        categoryId: '',
-                      }))
-                    }
-                    className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-                  >
-                    {languages.map((lang) => (
-                      <option key={lang.id} value={lang.id}>
-                        {lang.name}
-                      </option>
-                    ))}
-                  </select>
+              {/* Barre langue courante si > 1 langue active */}
+              {languages.length > 1 && selectedLanguage && (
+                <div className="space-y-2 rounded-xl border border-border bg-background px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">
+                      <span className="text-muted-foreground">Langue : </span>
+                      <span>{selectedLanguage.name}</span>
+                    </p>
+                    <button
+                      type="button"
+                      id="qe-lang-toggle"
+                      aria-expanded={showLanguagePicker}
+                      onClick={() => setShowLanguagePicker((prev) => !prev)}
+                      className="min-h-[44px] rounded-lg border border-border bg-card px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
+                    >
+                      Changer
+                    </button>
+                  </div>
+                  {showLanguagePicker && (
+                    <div>
+                      <Label htmlFor="qe-language" className="sr-only">
+                        Langue
+                      </Label>
+                      <select
+                        id="qe-language"
+                        value={draft.languageId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setStoredCurrentLanguageId(nextId);
+                          setDraft((prev) => ({
+                            ...prev,
+                            languageId: nextId,
+                            categoryId: '',
+                          }));
+                          setShowLanguagePicker(false);
+                        }}
+                        className="flex min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-card px-3 text-sm text-foreground"
+                      >
+                        {languages.map((lang) => (
+                          <option key={lang.id} value={lang.id}>
+                            {lang.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {/* Ligne contexte : Catégorie mémorisée, Type, Statut */}
+              <div className="grid gap-3 sm:grid-cols-3">
 
                 <div className="space-y-1.5">
                   <Label htmlFor="qe-category">Catégorie (mémorisée)</Label>

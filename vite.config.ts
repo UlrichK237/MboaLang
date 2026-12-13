@@ -12,13 +12,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'favicon-32x32.png'],
         manifest: {
           id: '/',
-          name: 'MboaLang — Dictionnaire collaboratif',
+          name: 'MboaLang — Les langues du Cameroun',
           short_name: 'MboaLang',
           description:
-            'Plateforme lexicale collaborative pour documenter, préserver et partager les langues locales.',
+            'Plateforme collaborative pour documenter, apprendre et transmettre les langues du Cameroun.',
           theme_color: '#FBF9F5',
           background_color: '#FBF9F5',
           display: 'standalone',

@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MboaLang">
-  <rect width="512" height="512" rx="96" fill="#1B4332"/>
-  <rect x="36" y="36" width="440" height="440" rx="72" fill="none" stroke="#D8CBB8" stroke-opacity="0.35" stroke-width="6"/>
-  <path d="M132 368V152h44l80 124 80-124h44v216h-42V226l-70 106h-24l-70-106v142h-42z" fill="#FBF9F5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MboaLang"><rect width="512" height="512" rx="112" fill="#1B4332"/><g transform="translate(64.0 64.0) scale(4.0)"><rect x="8" y="8" width="80" height="64" rx="24" fill="#FBF9F5"/><path d="M24 62h24L24 88z" fill="#FBF9F5"/><rect x="26" y="32" width="8" height="16" rx="4" fill="#1B4332"/><rect x="38" y="24" width="8" height="32" rx="4" fill="#1B4332"/><rect x="50" y="28" width="8" height="24" rx="4" fill="#E3A83B"/><rect x="62" y="34" width="8" height="12" rx="4" fill="#1B4332"/></g></svg>

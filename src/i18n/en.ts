@@ -26,16 +26,22 @@ export const en: Messages = {
     requestPersist: 'Request persistent storage',
   },
   home: {
-    kicker: 'Open collaborative dictionary',
-    title: 'Discover, listen to, and share our words.',
+    kicker: 'LANGUAGES OF CAMEROON',
+    title: 'Cameroon’s languages, within reach of every voice.',
     subtitle:
-      'Search for a word in the dictionary, listen to its pronunciation, and share words used around you.',
+      'Search a word across our community dictionaries, listen to its pronunciation, and add words spoken around you.',
     searchLabel: 'Search for a word',
-    searchPlaceholder: 'Type a word in French or in the language…',
-    searchButton: 'Find a word',
+    searchPlaceholder: 'In French or in a language of Cameroon',
+    searchButton: 'Search',
     contributeButton: 'Contribute my voice',
     statsEntriesLabel: 'Validated entries',
-    statsAudiosLabel: 'Audio clips',
+    statsAudiosLabel: 'Voices',
+    chooseLanguageTitle: 'Choose a language',
+    proposeTitle: 'Your language is missing?',
+    proposeAction: 'Propose it',
+    wordOfDayTitle: 'Word of the day',
+    wordOfDayListen: 'Listen to pronunciation',
+    wordOfDayViewEntry: 'View entry',
     modePreviewLabel: 'Local preview active — [EXEMPLE] placeholder data only',
     modeSupabaseLabel: 'Connected to Supabase',
     storageTitle: 'Browser offline storage',
@@ -79,7 +85,7 @@ export const en: Messages = {
     step2: '2. Scroll down and tap "Add to Home Screen".',
   },
   footer: {
-    notice: 'MboaLang · Collaborative multilingual platform (FR/EN)',
+    notice: 'Collaborative platform for Cameroon’s languages (FR/EN)',
     license: 'Contributions under CC BY-SA 4.0',
   },
   lexicon: {
@@ -96,6 +102,7 @@ export const en: Messages = {
     subtitle:
       'Share a word used in your community. The team will review it before publishing to the dictionary.',
     languageLabel: 'Language',
+    changeLanguage: 'Change',
     wordInLanguage: (languageName?: string) =>
       languageName ? `The word in ${languageName}` : 'The word in your language',
     wordPlaceholder: 'Type the word here…',

@@ -15,6 +15,10 @@ import {
 import {Button} from '@/src/components/ui/button';
 import {useI18n} from '@/src/i18n';
 import {getLexiconRepository} from '@/src/lib/lexicon';
+import {
+  resolveCurrentLanguageId,
+  setStoredCurrentLanguageId,
+} from '@/src/lib/lexicon/current-language';
 import type {Category, Entry, Language} from '@/src/lib/lexicon/types';
 import {foldForSearch, normalizeNFC} from '@/src/lib/lexicon/unicode';
 import {cn} from '@/src/lib/utils';
@@ -57,7 +61,7 @@ export function DictionaryPage() {
   const [allLangEntries, setAllLangEntries] = useState<Entry[]>([]);
   const [results, setResults] = useState<Entry[]>([]);
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedLetter, setSelectedLetter] = useState('');
@@ -74,16 +78,20 @@ export function DictionaryPage() {
     [languages, selectedLanguageId],
   );
 
-  // Chargement initial des langues actives
+  // Chargement initial des langues actives (paramètre ?lang=, puis localStorage, puis 1re langue)
   useEffect(() => {
     let active = true;
     async function loadLanguages() {
       try {
         const langs = await repo.listLanguages();
+        const activeLanguages = langs.filter((l) => l.status === 'active');
         if (!active) return;
-        setLanguages(langs);
-        if (langs[0]) {
-          setSelectedLanguageId(langs[0].id);
+        setLanguages(activeLanguages);
+        const urlLang = searchParams.get('lang');
+        const initialId = resolveCurrentLanguageId(activeLanguages, urlLang);
+        if (initialId) {
+          setSelectedLanguageId(initialId);
+          setStoredCurrentLanguageId(initialId);
         }
       } catch (err) {
         if (!active) return;
@@ -211,45 +219,72 @@ export function DictionaryPage() {
         </p>
       </div>
 
-      {/* Barre de sélection de langue et recherche */}
+      {/* Barre de sélection de langue (pilules) et recherche */}
       <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
-        <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-          <div>
-            <label
-              htmlFor="dict-language"
-              className="mb-1.5 block text-xs font-medium text-muted-foreground"
-            >
+        {languages.length > 0 && (
+          <div className="space-y-2">
+            <span className="block text-xs font-medium text-muted-foreground">
               {isFr ? 'Langue' : 'Language'}
-            </label>
-            <select
-              id="dict-language"
-              value={selectedLanguageId}
-              disabled={loadingLangs || languages.length === 0}
-              onChange={(e) => {
-                setSelectedLanguageId(e.target.value);
-                setSelectedCategoryId('');
-                setSelectedLetter('');
-              }}
-              className="min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            </span>
+            <div
+              role="group"
+              aria-label={isFr ? 'Filtrer par langue' : 'Filter by language'}
+              className="flex flex-wrap items-center gap-2"
             >
-              {languages.map((lang) => (
-                <option key={lang.id} value={lang.id}>
-                  {lang.name} ({lang.native_name})
-                </option>
-              ))}
-            </select>
+              {languages.map((lang) => {
+                const isSelected = lang.id === selectedLanguageId;
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    data-testid={`dict-lang-pill-${lang.id}`}
+                    onClick={() => {
+                      setSelectedLanguageId(lang.id);
+                      setStoredCurrentLanguageId(lang.id);
+                      setSelectedCategoryId('');
+                      setSelectedLetter('');
+                      const nextParams = new URLSearchParams(searchParams);
+                      nextParams.set('lang', lang.id);
+                      setSearchParams(nextParams, {replace: true});
+                    }}
+                    className={cn(
+                      'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      isSelected
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span>{lang.name}</span>
+                    {lang.native_name && lang.native_name !== lang.name && (
+                      <span
+                        className={cn(
+                          'font-target text-xs',
+                          isSelected
+                            ? 'text-primary-foreground/85'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        ({lang.native_name})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        )}
 
-          <div>
-            <label
-              htmlFor="dict-search"
-              className="mb-1.5 block text-xs font-medium text-muted-foreground"
-            >
-              {isFr
-                ? 'Mot, expression ou traduction (FR / EN)'
-                : 'Headword, phrase or translation (FR / EN)'}
-            </label>
-            <div className="flex items-center gap-2">
+        <div>
+          <label
+            htmlFor="dict-search"
+            className="mb-1.5 block text-xs font-medium text-muted-foreground"
+          >
+            {isFr
+              ? 'Mot, expression ou traduction (FR / EN)'
+              : 'Headword, phrase or translation (FR / EN)'}
+          </label>
+          <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -297,7 +332,6 @@ export function DictionaryPage() {
               )}
             </div>
           </div>
-        </div>
 
         {showSpecialChars && selectedLanguage && (
           <SpecialCharBar

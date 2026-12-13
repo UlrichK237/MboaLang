@@ -24,16 +24,22 @@ export const fr = {
     requestPersist: 'Activer le stockage persistant',
   },
   home: {
-    kicker: 'Dictionnaire collaboratif ouvert',
-    title: 'Découvrir, écouter et partager nos mots.',
+    kicker: 'LES LANGUES DU CAMEROUN',
+    title: 'Les langues du Cameroun, à portée de voix.',
     subtitle:
-      'Cherchez un mot dans le dictionnaire, écoutez sa prononciation et ajoutez ceux utilisés autour de vous.',
+      'Cherchez un mot dans nos dictionnaires communautaires, écoutez sa prononciation et ajoutez ceux utilisés autour de vous.',
     searchLabel: 'Rechercher un mot',
-    searchPlaceholder: 'Écrivez un mot en français ou dans la langue…',
-    searchButton: 'Chercher un mot',
+    searchPlaceholder: 'En français ou dans une langue du Cameroun',
+    searchButton: 'Chercher',
     contributeButton: 'Apporter ma voix',
     statsEntriesLabel: 'Entrées validées',
-    statsAudiosLabel: 'Audios',
+    statsAudiosLabel: 'Voix',
+    chooseLanguageTitle: 'Choisis une langue',
+    proposeTitle: "Ta langue n'est pas là ?",
+    proposeAction: 'Propose-la',
+    wordOfDayTitle: 'Mot du jour',
+    wordOfDayListen: 'Écouter la prononciation',
+    wordOfDayViewEntry: 'Voir la fiche',
     modePreviewLabel: 'Aperçu local actif — données marquées [EXEMPLE] uniquement',
     modeSupabaseLabel: 'Connecté à Supabase',
     storageTitle: 'Stockage hors-ligne du navigateur',
@@ -77,7 +83,7 @@ export const fr = {
     step2: '2. Faites défiler puis touchez « Sur l’écran d’accueil ».',
   },
   footer: {
-    notice: 'MboaLang · Plateforme collaborative multilingue (FR/EN)',
+    notice: 'Plateforme collaborative des langues du Cameroun (FR/EN)',
     license: 'Contributions sous licence CC BY-SA 4.0',
   },
   lexicon: {
@@ -94,6 +100,7 @@ export const fr = {
     subtitle:
       'Partagez un mot utilisé dans votre communauté. L’équipe le relira avant sa publication dans le dictionnaire.',
     languageLabel: 'Langue',
+    changeLanguage: 'Changer',
     wordInLanguage: (languageName?: string) =>
       languageName ? `Le mot en ${languageName}` : 'Le mot dans votre langue',
     wordPlaceholder: 'Écrivez le mot ici…',

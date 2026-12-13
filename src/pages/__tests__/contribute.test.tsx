@@ -311,11 +311,24 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     });
     await flushEffects();
 
+    expect(container.textContent).toContain('Langue : Langue A');
+    expect(container.textContent).toContain('Le mot en Langue A');
+    expect(container.querySelector('#contrib-lang')).toBeNull();
+
+    const toggleBtn = container.querySelector(
+      '#contrib-lang-toggle',
+    ) as HTMLButtonElement | null;
+    expect(toggleBtn).not.toBeNull();
+    expect(toggleBtn?.textContent).toContain('Changer');
+
+    await act(async () => {
+      toggleBtn?.click();
+    });
+
     const langSelect = container.querySelector(
       '#contrib-lang',
     ) as HTMLSelectElement | null;
     expect(langSelect).not.toBeNull();
     expect(langSelect?.options.length).toBe(2);
-    expect(container.textContent).toContain('Le mot en Langue A');
   });
 });

@@ -23,6 +23,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-tint-green: var(--tint-green);
+  --color-tint-gold: var(--tint-gold);
 }
 
 :root {
@@ -43,6 +47,10 @@
   --border: #dfd6c7;
   --input: #d6cbb9;
   --ring: #1b4332;
+  --gold: #e3a83b;
+  --gold-ink: #7a4e0c;
+  --tint-green: #e3eee7;
+  --tint-gold: #fbebc8;
 }
 
 .dark {
@@ -63,6 +71,10 @@
   --border: #302b24;
   --input: #3b352d;
   --ring: #52b788;
+  --gold: #e3a83b;
+  --gold-ink: #e3a83b;
+  --tint-green: #182b22;
+  --tint-gold: #2c2110;
 }
 
 @layer base {

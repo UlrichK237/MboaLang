@@ -19,6 +19,10 @@ import {useAuth} from '@/src/hooks/useAuth';
 import {useOutbox} from '@/src/hooks/useOutbox';
 import {useI18n} from '@/src/i18n';
 import {getLexiconRepository, isSupabaseConfigured} from '@/src/lib/lexicon';
+import {
+  resolveCurrentLanguageId,
+  setStoredCurrentLanguageId,
+} from '@/src/lib/lexicon/current-language';
 import {findDuplicateCandidates} from '@/src/lib/lexicon/duplicates';
 import type {
   AttachAudioInput,
@@ -39,6 +43,7 @@ export function ContributePage() {
 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [languageId, setLanguageId] = useState('');
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [existingEntries, setExistingEntries] = useState<Entry[]>([]);
 
   const [headword, setHeadword] = useState('');
@@ -98,8 +103,9 @@ export function ContributePage() {
         if (!active) return;
         const activeLanguages = langs.filter((l) => l.status === 'active');
         setLanguages(activeLanguages);
-        if (activeLanguages[0]) {
-          setLanguageId(activeLanguages[0].id);
+        const initialId = resolveCurrentLanguageId(activeLanguages);
+        if (initialId) {
+          setLanguageId(initialId);
         }
       })
       .catch(() => {
@@ -374,23 +380,50 @@ export function ContributePage() {
               className="w-full max-w-2xl space-y-6"
               noValidate
             >
-              {languages.length > 1 && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="contrib-lang" className="text-base font-medium">
-                    {t.contribute.languageLabel}
-                  </Label>
-                  <select
-                    id="contrib-lang"
-                    value={languageId}
-                    onChange={(e) => setLanguageId(e.target.value)}
-                    className="min-h-[48px] w-full rounded-lg border border-border bg-background px-3 text-base text-foreground"
-                  >
-                    {languages.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name} ({l.native_name})
-                      </option>
-                    ))}
-                  </select>
+              {languages.length > 1 && selectedLanguage && (
+                <div className="space-y-2 rounded-xl border border-border bg-card px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">
+                      <span className="text-muted-foreground">
+                        {t.contribute.languageLabel} :{' '}
+                      </span>
+                      <span>{selectedLanguage.name}</span>
+                    </p>
+                    <button
+                      type="button"
+                      id="contrib-lang-toggle"
+                      aria-expanded={showLanguagePicker}
+                      onClick={() => setShowLanguagePicker((prev) => !prev)}
+                      className="min-h-[44px] rounded-lg border border-border bg-background px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
+                    >
+                      {t.contribute.changeLanguage}
+                    </button>
+                  </div>
+
+                  {showLanguagePicker && (
+                    <div className="pt-1">
+                      <Label htmlFor="contrib-lang" className="sr-only">
+                        {t.contribute.languageLabel}
+                      </Label>
+                      <select
+                        id="contrib-lang"
+                        value={languageId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setLanguageId(nextId);
+                          setStoredCurrentLanguageId(nextId);
+                          setShowLanguagePicker(false);
+                        }}
+                        className="min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-background px-3 text-base text-foreground"
+                      >
+                        {languages.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name} ({l.native_name})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
