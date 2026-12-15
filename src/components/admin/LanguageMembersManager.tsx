@@ -178,7 +178,7 @@ export function LanguageMembersManager({
       <CardContent className="space-y-5">
         <form
           onSubmit={(e) => void handleAddMember(e)}
-          className="grid gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-[1fr_180px_auto]"
+          className="grid gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-[1fr_180px_auto]"
         >
           <div>
             <Label htmlFor="member-email">Adresse e-mail de la personne *</Label>
@@ -238,13 +238,13 @@ export function LanguageMembersManager({
         )}
 
         {loading ? (
-          <div className="h-20 animate-pulse rounded-lg border border-border bg-muted/30" />
+          <div className="h-20 animate-pulse rounded-lg bg-muted/30" />
         ) : members.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Aucun responsable ou membre rattaché pour le moment.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border">
+          <ul className="divide-y divide-border border-t border-border">
             {members.map((member) => {
               const isLastSteward =
                 member.role === 'steward' && stewardCount <= 1;
@@ -257,7 +257,7 @@ export function LanguageMembersManager({
                     <p className="flex items-center gap-2 font-medium text-foreground">
                       <span>{member.display_name}</span>
                       {isLastSteward && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                           <Shield className="h-3 w-3" aria-hidden="true" />
                           Dernier responsable
                         </span>

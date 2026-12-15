@@ -414,7 +414,7 @@ export function BulkImportPage() {
   const previewSlice = parsedFile ? parsedFile.rows.slice(0, 5) : [];
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr
@@ -537,7 +537,7 @@ export function BulkImportPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/35 p-4">
             <div className="space-y-1">
               <p className="text-sm font-medium text-foreground">
                 {isFr
@@ -682,7 +682,7 @@ export function BulkImportPage() {
                     ? `Aperçu des ${previewSlice.length} premières lignes`
                     : `Preview of first ${previewSlice.length} rows`}
                 </p>
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="overflow-x-auto border-t border-border pt-2">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-border bg-muted/40 text-muted-foreground">
                       <tr>
@@ -857,7 +857,7 @@ export function BulkImportPage() {
               </div>
             </div>
 
-            <div className="max-h-96 overflow-auto rounded-lg border border-border">
+            <div className="max-h-96 overflow-auto border-t border-border pt-2">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 border-b border-border bg-card text-muted-foreground">
                   <tr>

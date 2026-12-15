@@ -58,7 +58,7 @@ export function ProposeLanguagePage() {
   const canPublish = canPublishLanguage(roleContext);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-[720px] space-y-8">
       <div className="border-b border-border pb-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Link

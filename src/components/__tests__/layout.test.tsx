@@ -79,13 +79,12 @@ describe('Règle de mise en page fluide (1440 / 1920 / 2560 px)', () => {
     }
   });
 
-  it('aligne le formulaire seul dans la grille sur /connexion et /saisie-rapide', () => {
+  it('aligne /connexion et centre /saisie-rapide en colonne unique', () => {
     const authHtml = renderWithShell('/connexion', <AuthPage />);
     expect(authHtml).toContain('lg:grid-cols-12');
     expect(authHtml).toContain('w-full max-w-xl');
 
     const quickHtml = renderWithShell('/saisie-rapide', <QuickEntryPage />);
-    expect(quickHtml).toContain('lg:grid-cols-12');
-    expect(quickHtml).toContain('w-full max-w-xl');
+    expect(quickHtml).toContain('max-w-[720px]');
   });
 });

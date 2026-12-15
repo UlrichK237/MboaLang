@@ -68,13 +68,13 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     vi.restoreAllMocks();
   });
 
-  it('affiche la bannière aperçu local, masque le jargon technique et restreint Ajouter une langue aux admins', async () => {
-    // Rôle modérateur : pas de bouton "Ajouter une langue", mais peut gérer les catégories de la langue
+  it('affiche la bannière aperçu local, les 3 chiffres clés, masque le jargon technique et restreint Ajouter une langue aux admins', async () => {
+    // Rôle modérateur : arrive sur Langues (pas d'onglet À valider), pas de bouton Ajouter une langue
     await act(async () => {
       root.render(
         <I18nProvider>
           <AuthProvider>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={['/admin']}>
               <RoleHarness role="moderator">
                 <AdminPage />
               </RoleHarness>
@@ -88,7 +88,22 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     expect(
       container.querySelector('[data-testid="local-preview-banner"]')?.textContent,
     ).toContain("Aperçu : rien n'est enregistré en base");
+    expect(container.querySelector('[data-testid="admin-key-metrics"]')?.textContent).toContain('Entrées validées');
+    expect(container.querySelector('[data-testid="admin-key-metrics"]')?.textContent).toContain('En attente');
+    expect(container.querySelector('[data-testid="admin-key-metrics"]')?.textContent).toContain('Voix');
+    expect(container.querySelector('#admin-tab-valider')).toBeNull();
     expect(findButtonByText(container, 'Ajouter une langue')).toBeUndefined();
+
+    // Ouvrir le détail de la langue [EXEMPLE]
+    await act(async () => {
+      (
+        container.querySelector(
+          '[data-testid="admin-language-row-lang-exemple-1"]',
+        ) as HTMLButtonElement | null
+      )?.click();
+    });
+    await flushEffects();
+
     expect(findButtonByText(container, 'Catégories')).toBeDefined();
     expect(findButtonByText(container, 'Modifier')).toBeUndefined();
 
@@ -97,12 +112,12 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     expect(container.textContent).not.toContain('search_folding');
     expect(container.textContent).not.toContain('slug');
 
-    // Rôle administrateur : bouton "Ajouter une langue" visible
+    // Rôle administrateur : onglet À valider par défaut, puis onglet Langues
     await act(async () => {
       root.render(
         <I18nProvider>
           <AuthProvider>
-            <MemoryRouter>
+            <MemoryRouter key="admin-view" initialEntries={['/admin']}>
               <RoleHarness role="admin">
                 <AdminPage />
               </RoleHarness>
@@ -113,8 +128,28 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     });
     await flushEffects();
 
+    const validateTab = container.querySelector('#admin-tab-valider') as HTMLButtonElement | null;
+    expect(validateTab?.getAttribute('aria-selected')).toBe('true');
+    expect(container.querySelector('[data-testid="admin-pending-languages"]')).not.toBeNull();
+
+    // Basculer sur Langues
+    await act(async () => {
+      (container.querySelector('#admin-tab-langues') as HTMLButtonElement | null)?.click();
+    });
+    await flushEffects();
+
     expect(findButtonByText(container, 'Ajouter une langue')).toBeDefined();
+    await act(async () => {
+      (
+        container.querySelector(
+          '[data-testid="admin-language-row-lang-exemple-1"]',
+        ) as HTMLButtonElement | null
+      )?.click();
+    });
+    await flushEffects();
+
     expect(findButtonByText(container, 'Modifier')).toBeDefined();
+    expect(findButtonByText(container, 'Catégories')).toBeDefined();
     expect(findButtonByText(container, 'Responsables')).toBeDefined();
   });
 
@@ -123,7 +158,7 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
       root.render(
         <I18nProvider>
           <AuthProvider>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={['/admin?onglet=langues']}>
               <RoleHarness role="admin">
                 <AdminPage />
               </RoleHarness>
@@ -231,7 +266,7 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
       root.render(
         <I18nProvider>
           <AuthProvider>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={['/admin?onglet=langues']}>
               <RoleHarness role="admin">
                 <AdminPage />
               </RoleHarness>
@@ -242,11 +277,24 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     });
     await flushEffects();
 
-    // Ouvrir Catégories de la langue [EXEMPLE]
+    // Ouvrir la fiche de la langue [EXEMPLE]
     await act(async () => {
-      findButtonByText(container, 'Catégories')?.click();
+      (
+        container.querySelector(
+          '[data-testid="admin-language-row-lang-exemple-1"]',
+        ) as HTMLButtonElement | null
+      )?.click();
     });
     await flushEffects();
+
+    // Ouvrir Catégories de la langue [EXEMPLE] (sous-section repliable)
+    const catToggle = findButtonByText(container, 'Catégories');
+    expect(catToggle?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      catToggle?.click();
+    });
+    await flushEffects();
+    expect(catToggle?.getAttribute('aria-expanded')).toBe('true');
 
     expect(
       container.querySelector('[data-testid="category-manager"]'),
@@ -286,10 +334,13 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     expect(container.textContent).toContain('Corps humain');
 
     // Ouvrir Responsables
+    const membersToggle = findButtonByText(container, 'Responsables');
+    expect(membersToggle?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
-      findButtonByText(container, 'Responsables')?.click();
+      membersToggle?.click();
     });
     await flushEffects();
+    expect(membersToggle?.getAttribute('aria-expanded')).toBe('true');
 
     const membersPanel = container.querySelector(
       '[data-testid="language-members-manager"]',
@@ -316,5 +367,44 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
     await flushEffects();
 
     expect(container.textContent).toContain("la personne doit d'abord s'inscrire");
+  });
+
+  it('navigue au clavier entre les onglets À valider, Langues, Utilisateurs et Imports', async () => {
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/admin']}>
+              <RoleHarness role="admin">
+                <AdminPage />
+              </RoleHarness>
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    const validateTab = container.querySelector('#admin-tab-valider') as HTMLButtonElement;
+    expect(validateTab.getAttribute('aria-selected')).toBe('true');
+
+    await act(async () => {
+      validateTab.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}),
+      );
+    });
+    expect(
+      container.querySelector('#admin-tab-langues')?.getAttribute('aria-selected'),
+    ).toBe('true');
+
+    await act(async () => {
+      (container.querySelector('#admin-tab-utilisateurs') as HTMLButtonElement)?.click();
+    });
+    expect(container.querySelector('#admin-target-uid')).not.toBeNull();
+
+    await act(async () => {
+      (container.querySelector('#admin-tab-imports') as HTMLButtonElement)?.click();
+    });
+    expect(container.textContent).toContain('Derniers imports en masse');
   });
 });

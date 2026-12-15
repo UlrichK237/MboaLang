@@ -206,7 +206,7 @@ export function DictionaryPage() {
     Boolean(query.trim()) || Boolean(selectedCategoryId) || Boolean(selectedLetter);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr
@@ -355,7 +355,7 @@ export function DictionaryPage() {
               id="dict-category"
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="min-h-[38px] rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[38px] max-w-full rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">
                 {isFr ? 'Toutes les catégories' : 'All categories'}

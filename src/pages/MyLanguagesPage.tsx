@@ -40,16 +40,15 @@ const PROPOSAL_STATUS_BADGES: Record<
 > = {
   draft: {
     label: 'En attente de validation',
-    className:
-      'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300',
+    className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   },
   active: {
     label: 'Publiée',
-    className: 'border-primary/30 bg-tint-green text-primary',
+    className: 'bg-tint-green text-primary',
   },
   archived: {
     label: 'Refusée',
-    className: 'border-border bg-muted text-muted-foreground',
+    className: 'bg-muted text-muted-foreground',
   },
 };
 
@@ -105,7 +104,7 @@ export function MyLanguagesPage() {
   const canPublish = canPublishLanguage(roleContext);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink dark:text-gold">
@@ -223,7 +222,7 @@ export function MyLanguagesPage() {
                           </span>
                         )}
                         <span
-                          className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
+                          className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
                         >
                           {badge.label}
                         </span>

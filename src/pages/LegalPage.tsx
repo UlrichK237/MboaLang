@@ -16,7 +16,7 @@ export function LegalPage() {
   ).trim();
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1100px] space-y-8">
       <div>
         <Link
           to="/a-propos"
@@ -51,7 +51,7 @@ export function LegalPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
             {controllerName || controllerAddress ? (
-              <div className="space-y-1 rounded-xl border border-border bg-muted/40 p-3.5 text-foreground">
+              <div className="space-y-1 rounded-lg bg-muted/40 p-3.5 text-foreground">
                 {controllerName && (
                   <p className="font-medium">
                     {isFr ? 'Responsable :' : 'Controller:'} {controllerName}
@@ -64,7 +64,7 @@ export function LegalPage() {
                 )}
               </div>
             ) : (
-              <p className="max-w-prose rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
+              <p className="max-w-prose rounded-lg bg-amber-500/10 p-3 text-xs text-foreground">
                 {isFr
                   ? 'Identité et adresse du responsable du traitement à renseigner via VITE_LEGAL_CONTROLLER_NAME et VITE_LEGAL_CONTROLLER_ADDRESS avant mise en production publique.'
                   : 'Data controller identity and address must be configured via VITE_LEGAL_CONTROLLER_NAME and VITE_LEGAL_CONTROLLER_ADDRESS before public deployment.'}

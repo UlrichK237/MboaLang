@@ -7,12 +7,7 @@ import {
   SpecialCharBar,
 } from '@/src/components/SpecialCharBar';
 import {Button} from '@/src/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/src/components/ui/card';
+import {Card, CardContent} from '@/src/components/ui/card';
 import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
 import {useAuth} from '@/src/hooks/useAuth';
@@ -52,8 +47,9 @@ export function ContributePage() {
     useState<PendingAudioAttachment | null>(null);
   const [audioResetToken, setAudioResetToken] = useState(0);
 
-  // Détails facultatifs repliés par défaut
+  // Détails facultatifs et guide repliés par défaut
   const [showDetails, setShowDetails] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [translationEn, setTranslationEn] = useState('');
   const [partOfSpeech, setPartOfSpeech] = useState('');
   const [ipa, setIpa] = useState('');
@@ -310,7 +306,7 @@ export function ContributePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[720px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {t.contribute.kicker}
@@ -341,91 +337,89 @@ export function ContributePage() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-8">
-          {submittedState !== null ? (
-            <Card className="w-full max-w-2xl border-primary/30">
-              <CardContent className="space-y-5 p-6 sm:p-8">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2
-                    className="mt-0.5 h-7 w-7 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  <div className="space-y-2">
-                    <h2 className="font-display text-2xl font-semibold text-foreground">
-                      {t.contribute.thankYouTitle}
-                    </h2>
-                    <p className="text-base leading-relaxed text-muted-foreground">
-                      {submittedState === 'synced'
-                        ? t.contribute.thankYouSynced
-                        : t.contribute.thankYouOffline}
-                    </p>
-                  </div>
-                </div>
+      {submittedState !== null ? (
+        <Card className="w-full border-primary/30">
+          <CardContent className="space-y-5 p-6 sm:p-8">
+            <div className="flex items-start gap-3">
+              <CheckCircle2
+                className="mt-0.5 h-7 w-7 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div className="space-y-2">
+                <h2 className="font-display text-xl font-semibold text-foreground sm:text-2xl">
+                  {t.contribute.thankYouTitle}
+                </h2>
+                <p className="text-base leading-relaxed text-muted-foreground">
+                  {submittedState === 'synced'
+                    ? t.contribute.thankYouSynced
+                    : t.contribute.thankYouOffline}
+                </p>
+              </div>
+            </div>
 
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={handleAddAnother}
-                  className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
-                >
-                  <PlusCircle className="h-5 w-5" aria-hidden="true" />
-                  <span>{t.contribute.addAnotherButton}</span>
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <form
-              onSubmit={(e) => void handleSubmit(e)}
-              className="w-full max-w-2xl space-y-6"
-              noValidate
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleAddAnother}
+              className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
             >
-              {languages.length > 1 && selectedLanguage && (
-                <div className="space-y-2 rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-foreground">
-                      <span className="text-muted-foreground">
-                        {t.contribute.languageLabel} :{' '}
-                      </span>
-                      <span>{selectedLanguage.name}</span>
-                    </p>
-                    <button
-                      type="button"
-                      id="contrib-lang-toggle"
-                      aria-expanded={showLanguagePicker}
-                      onClick={() => setShowLanguagePicker((prev) => !prev)}
-                      className="min-h-[44px] rounded-lg border border-border bg-background px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
-                    >
-                      {t.contribute.changeLanguage}
-                    </button>
-                  </div>
+              <PlusCircle className="h-5 w-5" aria-hidden="true" />
+              <span>{t.contribute.addAnotherButton}</span>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="w-full space-y-6"
+          noValidate
+        >
+          {languages.length > 1 && selectedLanguage && (
+            <div className="space-y-2 rounded-lg bg-muted/40 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">
+                  <span className="text-muted-foreground">
+                    {t.contribute.languageLabel} :{' '}
+                  </span>
+                  <span>{selectedLanguage.name}</span>
+                </p>
+                <button
+                  type="button"
+                  id="contrib-lang-toggle"
+                  aria-expanded={showLanguagePicker}
+                  onClick={() => setShowLanguagePicker((prev) => !prev)}
+                  className="min-h-[44px] rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
+                >
+                  {t.contribute.changeLanguage}
+                </button>
+              </div>
 
-                  {showLanguagePicker && (
-                    <div className="pt-1">
-                      <Label htmlFor="contrib-lang" className="sr-only">
-                        {t.contribute.languageLabel}
-                      </Label>
-                      <select
-                        id="contrib-lang"
-                        value={languageId}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setLanguageId(nextId);
-                          setStoredCurrentLanguageId(nextId);
-                          setShowLanguagePicker(false);
-                        }}
-                        className="min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-background px-3 text-base text-foreground"
-                      >
-                        {languages.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name} ({l.native_name})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+              {showLanguagePicker && (
+                <div className="pt-1">
+                  <Label htmlFor="contrib-lang" className="sr-only">
+                    {t.contribute.languageLabel}
+                  </Label>
+                  <select
+                    id="contrib-lang"
+                    value={languageId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setLanguageId(nextId);
+                      setStoredCurrentLanguageId(nextId);
+                      setShowLanguagePicker(false);
+                    }}
+                    className="min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-background px-3 text-base text-foreground"
+                  >
+                    {languages.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} ({l.native_name})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
+            </div>
+          )}
 
               {/* 1. Le mot en [nom de la langue] + barre de caractères spéciaux juste dessous */}
               <div className="space-y-2.5">
@@ -511,7 +505,7 @@ export function ContributePage() {
                   aria-expanded={showDetails}
                   aria-controls="contribute-details-panel"
                   onClick={() => setShowDetails((prev) => !prev)}
-                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+                  className="flex min-h-[48px] w-full items-center justify-between rounded-lg bg-muted/40 px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
                 >
                   <span>{t.contribute.detailsToggle}</span>
                   <ChevronDown
@@ -525,7 +519,7 @@ export function ContributePage() {
                 {showDetails && (
                   <div
                     id="contribute-details-panel"
-                    className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+                    className="space-y-4 rounded-lg bg-muted/25 p-4 sm:p-5"
                   >
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
@@ -656,30 +650,43 @@ export function ContributePage() {
                 </span>
               </Button>
             </form>
-          )}
-        </div>
+      )}
 
-        <aside className="space-y-6 lg:col-span-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-display text-xl">
-                {t.contribute.guideTitle}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-              <p>{t.contribute.guideStep1}</p>
-              <p>{t.contribute.guideStep2}</p>
-              <p>{t.contribute.guideStep3}</p>
-              <div className="border-t border-border pt-3">
-                <Link to="/dictionnaire">
-                  <Button variant="outline" size="sm">
-                    {t.contribute.browseDictionary}
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+      <div className="border-t border-border pt-6">
+        <button
+          type="button"
+          aria-expanded={showGuide}
+          aria-controls="contribute-guide-panel"
+          onClick={() => setShowGuide((prev) => !prev)}
+          className="flex min-h-[44px] w-full items-center justify-between text-left text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <span>{t.contribute.guideTitle}</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${
+              showGuide ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {showGuide && (
+          <div
+            id="contribute-guide-panel"
+            className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted-foreground"
+          >
+            <p>{t.contribute.guideStep1}</p>
+            <p>{t.contribute.guideStep2}</p>
+            <p>{t.contribute.guideStep3}</p>
+            <div className="pt-2">
+              <Link
+                to="/dictionnaire"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t.contribute.browseDictionary}
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

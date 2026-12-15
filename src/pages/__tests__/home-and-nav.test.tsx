@@ -8,6 +8,7 @@ import {I18nProvider} from '@/src/i18n';
 import type {GlobalRole} from '@/src/lib/lexicon/types';
 import {AdminPage} from '@/src/pages/AdminPage';
 import {HomePage} from '@/src/pages/HomePage';
+import {MyAccountPage} from '@/src/pages/MyAccountPage';
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
@@ -171,14 +172,32 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
       });
       await flushEffects();
 
-      expect(container.querySelector('a[href="/dictionnaire"]')).not.toBeNull();
-      expect(container.querySelector('a[href="/contribuer"]')).not.toBeNull();
+      expect(container.querySelector('header a[href="/dictionnaire"]')).not.toBeNull();
+      expect(container.querySelector('header a[href="/contribuer"]')).not.toBeNull();
+      expect(container.querySelector('header a[href="/a-propos"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="nav-manage-trigger"]')).toBeNull();
+
       if (role === 'visitor') {
+        expect(container.querySelector('[data-testid="nav-account-trigger"]')).toBeNull();
+        expect(container.querySelector('header a[href="/connexion"]')).not.toBeNull();
         expect(container.querySelector('a[href="/langues/proposer"]')).toBeNull();
         expect(container.querySelector('a[href="/mes-langues"]')).toBeNull();
       } else {
-        expect(container.querySelector('a[href="/langues/proposer"]')).not.toBeNull();
-        expect(container.querySelector('a[href="/mes-langues"]')).not.toBeNull();
+        const accountTrigger = container.querySelector(
+          '[data-testid="nav-account-trigger"]',
+        ) as HTMLButtonElement | null;
+        expect(accountTrigger).not.toBeNull();
+        expect(accountTrigger?.getAttribute('aria-expanded')).toBe('false');
+        await act(async () => {
+          accountTrigger?.click();
+        });
+        expect(accountTrigger?.getAttribute('aria-expanded')).toBe('true');
+        const accountMenu = container.querySelector('#desktop-account-menu');
+        expect(accountMenu?.getAttribute('hidden')).toBeNull();
+        expect(accountMenu?.querySelector('a[href="/mon-compte"]')).not.toBeNull();
+        expect(accountMenu?.querySelector('a[href="/mes-langues"]')).not.toBeNull();
+        expect(accountMenu?.querySelector('a[href="/langues/proposer"]')).not.toBeNull();
+        expect(accountMenu?.textContent).toContain('Se déconnecter');
       }
       expect(container.querySelector('a[href="/saisie-rapide"]')).toBeNull();
       expect(container.querySelector('a[href="/import"]')).toBeNull();
@@ -189,7 +208,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
   });
 
   it('affiche les liens de navigation selon les rôles (moderator vs admin) et les outils techniques dans /admin', async () => {
-    // Moderator : Saisie rapide + Modération visibles, Import masqué
+    // Moderator : menu Gérer avec Saisie rapide + Modération + Administration, Import masqué
     await act(async () => {
       root.render(
         <I18nProvider>
@@ -207,16 +226,30 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     });
     await flushEffects();
 
-    expect(container.querySelector('a[href="/saisie-rapide"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/moderation"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/import"]')).toBeNull();
+    const modManageTrigger = container.querySelector(
+      '[data-testid="nav-manage-trigger"]',
+    ) as HTMLButtonElement | null;
+    expect(modManageTrigger).not.toBeNull();
+    expect(modManageTrigger?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      modManageTrigger?.click();
+    });
+    expect(modManageTrigger?.getAttribute('aria-expanded')).toBe('true');
+    const modMenu = container.querySelector('#desktop-manage-menu');
+    expect(modMenu?.querySelector('a[href="/saisie-rapide"]')).not.toBeNull();
+    expect(modMenu?.querySelector('a[href="/moderation"]')).not.toBeNull();
+    expect(modMenu?.querySelector('a[href="/admin"]')).not.toBeNull();
+    expect(modMenu?.querySelector('a[href="/import"]')).toBeNull();
 
-    // Admin : Saisie rapide + Import + Modération + outils techniques dans /admin
+    // Admin : Saisie rapide + Import + Modération + Administration + lien typo-test discret dans Langues
     await act(async () => {
       root.render(
         <I18nProvider>
           <AuthProvider>
-            <MemoryRouter initialEntries={['/admin']}>
+            <MemoryRouter
+              key="admin-langues"
+              initialEntries={['/admin?onglet=langues']}
+            >
               <RoleHarness role="admin">
                 <LayoutShell theme="light" onToggleTheme={() => undefined}>
                   <AdminPage />
@@ -229,13 +262,97 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     });
     await flushEffects();
 
-    expect(container.querySelector('a[href="/saisie-rapide"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/import"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/moderation"]')).not.toBeNull();
+    const adminManageTrigger = container.querySelector(
+      '[data-testid="nav-manage-trigger"]',
+    ) as HTMLButtonElement | null;
+    expect(adminManageTrigger).not.toBeNull();
+    await act(async () => {
+      adminManageTrigger?.click();
+    });
+    const adminMenu = container.querySelector('#desktop-manage-menu');
+    expect(adminMenu?.querySelector('a[href="/saisie-rapide"]')).not.toBeNull();
+    expect(adminMenu?.querySelector('a[href="/import"]')).not.toBeNull();
+    expect(adminMenu?.querySelector('a[href="/moderation"]')).not.toBeNull();
+    expect(adminMenu?.querySelector('a[href="/admin"]')).not.toBeNull();
     expect(container.querySelector('a[href="/typo-test"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Stockage hors-ligne du navigateur');
+    expect(container.textContent).toContain('Ouvrir le test typographique');
+
+    // Le diagnostic hors-ligne est désormais dans /mon-compte, replié par défaut
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter key="mon-compte" initialEntries={['/mon-compte']}>
+              <RoleHarness role="admin">
+                <MyAccountPage />
+              </RoleHarness>
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    const diagToggle = container.querySelector(
+      '[data-testid="account-diagnostic-toggle"]',
+    ) as HTMLButtonElement | null;
+    expect(diagToggle).not.toBeNull();
+    expect(diagToggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('#account-diagnostic-panel')).toBeNull();
+
+    await act(async () => {
+      diagToggle?.click();
+    });
+    expect(diagToggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('#account-diagnostic-panel')).not.toBeNull();
     expect(container.textContent).toContain('Stockage hors-ligne du navigateur');
-    expect(container.textContent).toContain(
-      'Vérification des glyphes et diacritiques tonals',
+  });
+
+  it('ouvre un tiroir mobile structuré en 3 groupes avec titres et fermeture Échap', async () => {
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <RoleHarness role="admin">
+                <LayoutShell theme="light" onToggleTheme={() => undefined}>
+                  <div>Contenu</div>
+                </LayoutShell>
+              </RoleHarness>
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    const menuButton = container.querySelector(
+      '[data-testid="mobile-menu-trigger"]',
+    ) as HTMLButtonElement | null;
+    expect(menuButton).not.toBeNull();
+    expect(menuButton?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('#mobile-nav-drawer')).toBeNull();
+
+    await act(async () => {
+      menuButton?.click();
+    });
+
+    expect(menuButton?.getAttribute('aria-expanded')).toBe('true');
+    const drawer = container.querySelector('#mobile-nav-drawer');
+    expect(drawer).not.toBeNull();
+    expect(drawer?.getAttribute('role')).toBe('dialog');
+    expect(drawer?.querySelector('a[href="/"]')).not.toBeNull();
+
+    const headings = Array.from(drawer?.querySelectorAll('h2') ?? []).map((h) =>
+      h.textContent?.trim(),
     );
+    expect(headings).toEqual(['Navigation', 'Gérer', 'Mon compte']);
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    });
+    expect(container.querySelector('#mobile-nav-drawer')).toBeNull();
+    expect(menuButton?.getAttribute('aria-expanded')).toBe('false');
   });
 });

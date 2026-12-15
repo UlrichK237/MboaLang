@@ -273,7 +273,7 @@ export function CategoryManager({
         {/* Formulaire d'ajout */}
         <form
           onSubmit={(e) => void handleAddCategory(e)}
-          className="grid gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-[1fr_1fr_auto]"
+          className="grid gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-[1fr_1fr_auto]"
         >
           <div>
             <Label htmlFor="cat-new-fr">Nom en français *</Label>
@@ -309,7 +309,7 @@ export function CategoryManager({
         </form>
 
         {/* Thèmes suggérés */}
-        <div className="rounded-xl border border-border p-4">
+        <div className="border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-medium text-foreground">
@@ -425,7 +425,7 @@ export function CategoryManager({
           <div
             role="alertdialog"
             aria-label="Confirmation de suppression"
-            className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm"
+            className="space-y-3 rounded-lg bg-destructive/10 p-4 text-sm"
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle
@@ -467,13 +467,13 @@ export function CategoryManager({
 
         {/* Liste des catégories */}
         {loading ? (
-          <div className="h-20 animate-pulse rounded-lg border border-border bg-muted/30" />
+          <div className="h-20 animate-pulse rounded-lg bg-muted/30" />
         ) : categories.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Aucune catégorie définie pour cette langue pour le moment.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border">
+          <ul className="divide-y divide-border border-t border-border">
             {categories.map((cat) => (
               <li
                 key={cat.id}

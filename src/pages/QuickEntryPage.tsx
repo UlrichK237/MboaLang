@@ -3,10 +3,12 @@ import {
   CheckCircle2,
   ChevronDown,
   Download,
+  Inbox,
   Plus,
   RefreshCw,
   Send,
   Trash2,
+  X,
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -98,6 +100,13 @@ const DRAFT_KEY = 'quick-entry-current-draft';
 const LAST_CATEGORY_PREFIX = 'mboalang-last-category-';
 const MORE_FIELDS_STORAGE_KEY = 'mboalang-quick-entry-more-fields';
 
+const STATUS_DISPLAY: Record<EntryStatus, string> = {
+  validated: 'Validé',
+  pending: 'En attente',
+  draft: 'Brouillon',
+  rejected: 'Rejeté',
+};
+
 function createEmptyDraft(
   languageId: string,
   categoryId: string,
@@ -146,6 +155,7 @@ export function QuickEntryPage() {
     useState<PendingAudioAttachment | null>(null);
   const [audioResetToken, setAudioResetToken] = useState(0);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [outboxDrawerOpen, setOutboxDrawerOpen] = useState(false);
   const [showMoreFields, setShowMoreFields] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -174,6 +184,8 @@ export function QuickEntryPage() {
   });
   const headwordRef = useRef<HTMLInputElement | null>(null);
   const activeInputRef = useRef<HTMLInputElement | null>(null);
+  const outboxTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const outboxCloseRef = useRef<HTMLButtonElement | null>(null);
 
   const submitEntryToRepo = useCallback(
     async (payload: CreateEntryInput): Promise<Entry> => {
@@ -193,6 +205,30 @@ export function QuickEntryPage() {
   );
 
   const outbox = useOutbox(submitEntryToRepo, submitAudioToRepo);
+
+  const closeOutboxDrawer = useCallback(() => {
+    setOutboxDrawerOpen(false);
+    requestAnimationFrame(() => {
+      outboxTriggerRef.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!outboxDrawerOpen) return;
+    requestAnimationFrame(() => {
+      outboxCloseRef.current?.focus();
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeOutboxDrawer();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [closeOutboxDrawer, outboxDrawerOpen]);
 
   // Chargement initial des langues et du brouillon IndexedDB
   useEffect(() => {
@@ -518,7 +554,7 @@ export function QuickEntryPage() {
 
   if (!canDirectQuickEntry) {
     return (
-      <div className="space-y-8">
+      <div className="mx-auto max-w-[720px] space-y-8">
         <section className="border-b border-border pb-5">
           <p className="text-xs font-medium text-muted-foreground">
             Poste de numérisation · Saisie rapide
@@ -528,56 +564,35 @@ export function QuickEntryPage() {
           </h1>
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-6">
-            <Card className="w-full max-w-xl">
-              <CardHeader>
-                <CardTitle className="font-display text-2xl">
-                  Accès réservé à la saisie rapide
-                </CardTitle>
-                <CardDescription>
-                  La numérisation directe du cahier est réservée aux
-                  administrateurs, stewards ou modérateurs de langue.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-3">
-                <Link to="/connexion">
-                  <Button>Changer de compte ou de rôle</Button>
-                </Link>
-                <Link to="/contribuer">
-                  <Button variant="outline">Proposer en file modérée</Button>
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="font-display text-xl">
-                  Autres parcours disponibles
-                </CardTitle>
-                <CardDescription>
-                  Les contributeurs peuvent soumettre de nouvelles fiches via le
-                  formulaire communautaire soumis à validation.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm text-muted-foreground">
-                <p>
-                  En mode aperçu local, rendez-vous sur Connexion pour basculer
-                  votre rôle de test vers « moderator » ou « admin ».
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-2xl">
+              Accès réservé à la saisie rapide
+            </CardTitle>
+            <CardDescription>
+              La numérisation directe du cahier est réservée aux administrateurs,
+              stewards ou modérateurs de langue. Les contributeurs peuvent
+              soumettre des mots via le formulaire communautaire.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Link to="/connexion">
+              <Button>Changer de compte ou de rôle</Button>
+            </Link>
+            <Link to="/contribuer">
+              <Button variant="outline">Proposer en file modérée</Button>
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
+  const outboxWaitingCount = outbox.pendingCount + outbox.errorCount;
+
   return (
-    <div className="space-y-6">
-      {/* En-tête de poste de numérisation */}
+    <div className="mx-auto max-w-[720px] space-y-8">
+      {/* En-tête compact + compteur 1 ligne + tiroir Outbox/Export */}
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
@@ -587,58 +602,40 @@ export function QuickEntryPage() {
           <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">
             Saisie rapide du cahier
           </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <div className="rounded-lg border border-border bg-card px-3.5 py-2">
-            <span className="text-xs text-muted-foreground">
-              Saisies session :{' '}
-            </span>
-            <strong className="font-semibold text-foreground tabular-nums">
+          <p
+            data-testid="qe-session-counters"
+            className="mt-2 text-xs text-muted-foreground tabular-nums"
+          >
+            Session :{' '}
+            <strong className="font-semibold text-foreground">
               {sessionCount}
-            </strong>
-          </div>
-          <div className="rounded-lg border border-border bg-card px-3.5 py-2">
-            <span className="text-xs text-muted-foreground">
-              En base locale/distante :{' '}
-            </span>
-            <strong className="font-semibold text-foreground tabular-nums">
+            </strong>{' '}
+            · Corpus :{' '}
+            <strong className="font-semibold text-foreground">
               {existingEntries.length}
             </strong>
-          </div>
+          </p>
         </div>
-      </section>
 
-      {/* Avertissement de persistance navigateur si non garanti */}
-      {persistStatus !== 'persisted' && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 text-sm"
+        <Button
+          ref={outboxTriggerRef}
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid="qe-outbox-drawer-trigger"
+          aria-expanded={outboxDrawerOpen}
+          aria-controls="qe-outbox-drawer"
+          onClick={() => setOutboxDrawerOpen(true)}
+          className="min-h-[44px]"
         >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
-              aria-hidden="true"
-            />
-            <p className="text-foreground">
-              Stockage local non garanti persistant : installez la PWA ou
-              activez la persistance pour protéger la file d’envoi hors-ligne.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {persistStatus === 'not-persisted' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void requestPersistence()}
-              >
-                Activer la persistance
-              </Button>
-            )}
-            <PWAInstallButton />
-          </div>
-        </div>
-      )}
+          <Inbox className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {outboxWaitingCount > 0
+              ? `${outboxWaitingCount} en attente`
+              : `File d’envoi (${outbox.syncedCount})`}
+          </span>
+        </Button>
+      </section>
 
       {/* Barre de caractères spéciaux pilotée par la langue */}
       <SpecialCharBar
@@ -647,821 +644,874 @@ export function QuickEntryPage() {
         onInsert={handleInsertSpecialChar}
       />
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Formulaire principal compact */}
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-        <form
-          onKeyDown={handleKeyDown}
-          onSubmit={(e) => void handleSaveAndNext(e)}
-          className="space-y-5 lg:col-span-8"
-        >
-          <Card>
-            <CardContent className="space-y-5 pt-6">
-              {/* Barre langue courante si > 1 langue active */}
-              {languages.length > 1 && selectedLanguage && (
-                <div className="space-y-2 rounded-xl border border-border bg-background px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-foreground">
-                      <span className="text-muted-foreground">Langue : </span>
-                      <span>{selectedLanguage.name}</span>
-                    </p>
-                    <button
-                      type="button"
-                      id="qe-lang-toggle"
-                      aria-expanded={showLanguagePicker}
-                      onClick={() => setShowLanguagePicker((prev) => !prev)}
-                      className="min-h-[44px] rounded-lg border border-border bg-card px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
+      {/* Formulaire centré unique */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <form
+        onKeyDown={handleKeyDown}
+        onSubmit={(e) => void handleSaveAndNext(e)}
+        className="space-y-6"
+      >
+        <Card>
+          <CardContent className="space-y-5 pt-6">
+            {/* Barre langue courante si > 1 langue active (sans bordure imbriquée) */}
+            {languages.length > 1 && selectedLanguage && (
+              <div className="space-y-2 rounded-lg bg-muted/40 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    <span className="text-muted-foreground">Langue : </span>
+                    <span>{selectedLanguage.name}</span>
+                  </p>
+                  <button
+                    type="button"
+                    id="qe-lang-toggle"
+                    aria-expanded={showLanguagePicker}
+                    onClick={() => setShowLanguagePicker((prev) => !prev)}
+                    className="min-h-[44px] rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-muted cursor-pointer"
+                  >
+                    Changer
+                  </button>
+                </div>
+                {showLanguagePicker && (
+                  <div>
+                    <Label htmlFor="qe-language" className="sr-only">
+                      Langue
+                    </Label>
+                    <select
+                      id="qe-language"
+                      value={draft.languageId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setStoredCurrentLanguageId(nextId);
+                        setDraft((prev) => ({
+                          ...prev,
+                          languageId: nextId,
+                          categoryId: '',
+                        }));
+                        setShowLanguagePicker(false);
+                      }}
+                      className="flex min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-card px-3 text-sm text-foreground"
                     >
-                      Changer
-                    </button>
-                  </div>
-                  {showLanguagePicker && (
-                    <div>
-                      <Label htmlFor="qe-language" className="sr-only">
-                        Langue
-                      </Label>
-                      <select
-                        id="qe-language"
-                        value={draft.languageId}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setStoredCurrentLanguageId(nextId);
-                          setDraft((prev) => ({
-                            ...prev,
-                            languageId: nextId,
-                            categoryId: '',
-                          }));
-                          setShowLanguagePicker(false);
-                        }}
-                        className="flex min-h-[48px] w-full rounded-[14px] border-[1.5px] border-input bg-card px-3 text-sm text-foreground"
-                      >
-                        {languages.map((lang) => (
-                          <option key={lang.id} value={lang.id}>
-                            {lang.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Ligne contexte : Catégorie mémorisée, Type, Statut */}
-              <div className="grid gap-3 sm:grid-cols-3">
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-category">Catégorie (mémorisée)</Label>
-                  <select
-                    id="qe-category"
-                    value={draft.categoryId}
-                    onChange={(e) => handleCategoryChange(e.target.value)}
-                    className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-                  >
-                    <option value="">Aucune catégorie</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name_fr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-type">Type</Label>
-                  <select
-                    id="qe-type"
-                    value={draft.entryType}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        entryType: e.target.value as EntryType,
-                      }))
-                    }
-                    className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-                  >
-                    <option value="word">Mot</option>
-                    <option value="phrase">Expression courte</option>
-                    <option value="expression">Expression</option>
-                    <option value="proverb">Proverbe</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="qe-status">Statut</Label>
-                  <select
-                    id="qe-status"
-                    value={draft.targetStatus}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        targetStatus: e.target.value as EntryStatus,
-                      }))
-                    }
-                    className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-                  >
-                    <option value="validated">Validé (publié)</option>
-                    <option value="pending">En attente</option>
-                    <option value="draft">Brouillon</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* 1. Mot dans la langue cible */}
-              <div className="space-y-1.5">
-                <Label htmlFor="qe-headword">
-                  Mot dans la langue cible *
-                </Label>
-                <Input
-                  id="qe-headword"
-                  ref={(el) => {
-                    headwordRef.current = el;
-                    if (activeField.kind === 'headword' && el) {
-                      activeInputRef.current = el;
-                    }
-                  }}
-                  value={draft.headword}
-                  onFocus={(e) => {
-                    activeInputRef.current = e.currentTarget;
-                    setActiveField({kind: 'headword'});
-                  }}
-                  onChange={(e) =>
-                    setDraft((prev) => ({...prev, headword: e.target.value}))
-                  }
-                  placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
-                  className="font-target min-h-[48px] text-xl font-bold"
-                />
-
-                {/* Avertissement non bloquant en cas de doublon */}
-                {duplicates.length > 0 && (
-                  <div
-                    role="status"
-                    className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
-                  >
-                    <p className="font-medium text-foreground">
-                      Doublon potentiel détecté ({duplicates.length}) — vous
-                      pouvez tout de même enregistrer :
-                    </p>
-                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                      {duplicates.slice(0, 3).map((d) => (
-                        <li key={d.entry.id}>
-                          <span className="font-target font-bold text-foreground">
-                            {d.entry.headword}
-                          </span>{' '}
-                          ·{' '}
-                          {d.matchType === 'exact'
-                            ? 'correspondance exacte'
-                            : 'forme proche'}
-                          {d.entry.senses[0]?.translations[0]?.text
-                            ? ` · ${d.entry.senses[0].translations[0].text}`
-                            : ''}
-                        </li>
+                      {languages.map((lang) => (
+                        <option key={lang.id} value={lang.id}>
+                          {lang.name}
+                        </option>
                       ))}
-                    </ul>
+                    </select>
                   </div>
                 )}
               </div>
+            )}
 
-              {/* 2. Traduction française essentielle */}
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-fr-0">Traduction française *</Label>
-                <Input
-                  id="tr-fr-0"
-                  value={draft.senses[0]?.translation_fr ?? ''}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      senses: prev.senses.map((s, i) =>
-                        i === 0 ? {...s, translation_fr: e.target.value} : s,
-                      ),
-                    }))
-                  }
-                  placeholder="Sens en français"
-                  className="min-h-[48px] text-base"
-                />
+            {/* Ligne contexte compacte : Catégorie mémorisée + pastille de statut */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="qe-category">Catégorie (mémorisée)</Label>
+                <select
+                  id="qe-category"
+                  value={draft.categoryId}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
+                  className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">Aucune catégorie</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name_fr}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {/* 3. Audio */}
-              <AudioRecorderPanel
-                value={pendingAudio}
-                onChange={setPendingAudio}
-                resetToken={audioResetToken}
-                allowDirectPublish={canDirectQuickEntry}
+              <div className="flex items-center sm:pb-1">
+                <span
+                  data-testid="qe-status-pill"
+                  className="inline-flex min-h-[36px] items-center rounded-md bg-muted px-3 text-xs font-medium text-foreground"
+                >
+                  Statut : {STATUS_DISPLAY[draft.targetStatus] ?? draft.targetStatus}
+                </span>
+              </div>
+            </div>
+
+            {/* 1. Mot dans la langue cible */}
+            <div className="space-y-1.5">
+              <Label htmlFor="qe-headword">Mot dans la langue cible *</Label>
+              <Input
+                id="qe-headword"
+                ref={(el) => {
+                  headwordRef.current = el;
+                  if (activeField.kind === 'headword' && el) {
+                    activeInputRef.current = el;
+                  }
+                }}
+                value={draft.headword}
+                onFocus={(e) => {
+                  activeInputRef.current = e.currentTarget;
+                  setActiveField({kind: 'headword'});
+                }}
+                onChange={(e) =>
+                  setDraft((prev) => ({...prev, headword: e.target.value}))
+                }
+                placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
+                className="font-target min-h-[48px] text-xl font-bold"
               />
 
-              {/* Bouton "Plus de champs" mémorisé en local */}
-              <div className="space-y-4 border-t border-border pt-4">
-                <button
-                  type="button"
-                  id="qe-more-fields-toggle"
-                  aria-expanded={showMoreFields}
-                  aria-controls="qe-more-fields-panel"
-                  onClick={toggleMoreFields}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-lg border border-border bg-background px-4 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+              {/* Avertissement non bloquant en cas de doublon */}
+              {duplicates.length > 0 && (
+                <div
+                  role="status"
+                  className="mt-2 rounded-lg bg-amber-500/10 p-3 text-xs"
                 >
-                  <span>Plus de champs</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-                      showMoreFields ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
+                  <p className="font-medium text-foreground">
+                    Doublon potentiel détecté ({duplicates.length}) — vous
+                    pouvez tout de même enregistrer :
+                  </p>
+                  <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                    {duplicates.slice(0, 3).map((d) => (
+                      <li key={d.entry.id}>
+                        <span className="font-target font-bold text-foreground">
+                          {d.entry.headword}
+                        </span>{' '}
+                        ·{' '}
+                        {d.matchType === 'exact'
+                          ? 'correspondance exacte'
+                          : 'forme proche'}
+                        {d.entry.senses[0]?.translations[0]?.text
+                          ? ` · ${d.entry.senses[0].translations[0].text}`
+                          : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
 
-                {showMoreFields && (
-                  <div
-                    id="qe-more-fields-panel"
-                    className="space-y-5 rounded-xl border border-border bg-background p-4"
-                  >
-                    {/* Prononciation (alphabet phonétique), Notes tonales, Variante */}
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="qe-ipa">
-                          Prononciation (alphabet phonétique)
-                        </Label>
-                        <Input
-                          id="qe-ipa"
-                          value={draft.ipa}
-                          onFocus={(e) => {
-                            activeInputRef.current = e.currentTarget;
-                            setActiveField({kind: 'ipa'});
-                          }}
-                          onChange={(e) =>
-                            setDraft((prev) => ({...prev, ipa: e.target.value}))
-                          }
-                          className="font-target"
-                          placeholder="[...]"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="qe-tones">Notes tonales</Label>
-                        <Input
-                          id="qe-tones"
-                          value={draft.toneNotes}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              toneNotes: e.target.value,
-                            }))
-                          }
-                          placeholder="Ex. ton haut-bas"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="qe-variant">Variante ou village</Label>
-                        <Input
-                          id="qe-variant"
-                          value={draft.variant}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              variant: e.target.value,
-                            }))
-                          }
-                          placeholder="Optionnel"
-                        />
-                      </div>
-                    </div>
+            {/* 2. Traduction française essentielle */}
+            <div className="space-y-1.5">
+              <Label htmlFor="tr-fr-0">Traduction française *</Label>
+              <Input
+                id="tr-fr-0"
+                value={draft.senses[0]?.translation_fr ?? ''}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    senses: prev.senses.map((s, i) =>
+                      i === 0 ? {...s, translation_fr: e.target.value} : s,
+                    ),
+                  }))
+                }
+                placeholder="Sens en français"
+                className="min-h-[48px] text-base"
+              />
+            </div>
 
-                    {/* Détails du sens principal (catégorie grammaticale, anglais, exemple) */}
-                    <div className="space-y-3 border-t border-border pt-4">
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <Label htmlFor="pos-0">Catégorie grammaticale</Label>
-                          <Input
-                            id="pos-0"
-                            value={draft.senses[0]?.part_of_speech ?? ''}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                senses: prev.senses.map((s, i) =>
-                                  i === 0
-                                    ? {...s, part_of_speech: e.target.value}
-                                    : s,
-                                ),
-                              }))
-                            }
-                            placeholder="nom, verbe..."
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="tr-en-0">
-                            Traduction anglaise (optionnel)
-                          </Label>
-                          <Input
-                            id="tr-en-0"
-                            value={draft.senses[0]?.translation_en ?? ''}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                senses: prev.senses.map((s, i) =>
-                                  i === 0
-                                    ? {...s, translation_en: e.target.value}
-                                    : s,
-                                ),
-                              }))
-                            }
-                            placeholder="English gloss"
-                          />
-                        </div>
-                      </div>
+            {/* 3. Audio */}
+            <AudioRecorderPanel
+              value={pendingAudio}
+              onChange={setPendingAudio}
+              resetToken={audioResetToken}
+              allowDirectPublish={canDirectQuickEntry}
+            />
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <Label htmlFor="ex-src-0">
-                            Exemple en langue cible
-                          </Label>
-                          <Input
-                            id="ex-src-0"
-                            value={draft.senses[0]?.example_source ?? ''}
-                            onFocus={(e) => {
-                              activeInputRef.current = e.currentTarget;
-                              setActiveField({kind: 'example', index: 0});
-                            }}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                senses: prev.senses.map((s, i) =>
-                                  i === 0
-                                    ? {...s, example_source: e.target.value}
-                                    : s,
-                                ),
-                              }))
-                            }
-                            className="font-target"
-                            placeholder="Phrase d’exemple..."
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="ex-fr-0">
-                            Traduction de l’exemple (FR)
-                          </Label>
-                          <Input
-                            id="ex-fr-0"
-                            value={draft.senses[0]?.example_fr ?? ''}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                senses: prev.senses.map((s, i) =>
-                                  i === 0
-                                    ? {...s, example_fr: e.target.value}
-                                    : s,
-                                ),
-                              }))
-                            }
-                            placeholder="Traduction française..."
-                          />
-                        </div>
-                      </div>
-                    </div>
+            {/* Bouton "Plus de champs" mémorisé en local (inclut Type et Statut) */}
+            <div className="space-y-4 border-t border-border pt-4">
+              <button
+                type="button"
+                id="qe-more-fields-toggle"
+                aria-expanded={showMoreFields}
+                aria-controls="qe-more-fields-panel"
+                onClick={toggleMoreFields}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-lg bg-muted/40 px-4 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+              >
+                <span>Plus de champs</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                    showMoreFields ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
 
-                    {/* Formes liées (jsonb forms) */}
-                    <div className="space-y-2 border-t border-border pt-4">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium leading-none text-foreground">
-                          Formes liées (pluriel, conjugaison...)
-                        </p>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              forms: [...prev.forms, {label: '', form: ''}],
-                            }))
-                          }
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Ajouter une forme</span>
-                        </Button>
-                      </div>
-
-                      {draft.forms.map((f, idx) => (
-                        <div key={idx} className="grid gap-2 sm:grid-cols-5">
-                          <Input
-                            className="sm:col-span-2"
-                            placeholder="Étiquette (ex. pluriel)"
-                            value={f.label}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                forms: prev.forms.map((item, i) =>
-                                  i === idx
-                                    ? {...item, label: e.target.value}
-                                    : item,
-                                ),
-                              }))
-                            }
-                          />
-                          <Input
-                            className="font-target sm:col-span-2"
-                            placeholder="Forme en langue cible"
-                            value={f.form}
-                            onFocus={(e) => {
-                              activeInputRef.current = e.currentTarget;
-                              setActiveField({kind: 'form', index: idx});
-                            }}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                forms: prev.forms.map((item, i) =>
-                                  i === idx
-                                    ? {...item, form: e.target.value}
-                                    : item,
-                                ),
-                              }))
-                            }
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            aria-label="Supprimer cette forme"
-                            onClick={() =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                forms: prev.forms.filter((_, i) => i !== idx),
-                              }))
-                            }
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Sens supplémentaires */}
-                    <div className="space-y-4 border-t border-border pt-4">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium leading-none text-foreground">
-                          Sens supplémentaires
-                        </p>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              senses: [
-                                ...prev.senses,
-                                {
-                                  part_of_speech: '',
-                                  translation_fr: '',
-                                  translation_en: '',
-                                  example_source: '',
-                                  example_fr: '',
-                                },
-                              ],
-                            }))
-                          }
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Ajouter un sens</span>
-                        </Button>
-                      </div>
-
-                      {draft.senses.slice(1).map((sense, sliceIdx) => {
-                        const idx = sliceIdx + 1;
-                        return (
-                          <div
-                            key={idx}
-                            className="space-y-3 rounded-lg border border-border bg-card p-4"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                                Sens {idx + 1}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    senses: prev.senses.filter(
-                                      (_, i) => i !== idx,
-                                    ),
-                                  }))
-                                }
-                                className="text-xs text-destructive hover:underline cursor-pointer"
-                              >
-                                Retirer ce sens
-                              </button>
-                            </div>
-
-                            <div className="grid gap-3 sm:grid-cols-3">
-                              <div className="space-y-1">
-                                <Label htmlFor={`pos-${idx}`}>
-                                  Catégorie grammaticale
-                                </Label>
-                                <Input
-                                  id={`pos-${idx}`}
-                                  value={sense.part_of_speech}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      senses: prev.senses.map((s, i) =>
-                                        i === idx
-                                          ? {
-                                              ...s,
-                                              part_of_speech: e.target.value,
-                                            }
-                                          : s,
-                                      ),
-                                    }))
-                                  }
-                                  placeholder="nom, verbe..."
-                                />
-                              </div>
-
-                              <div className="space-y-1">
-                                <Label htmlFor={`tr-fr-${idx}`}>
-                                  Traduction française *
-                                </Label>
-                                <Input
-                                  id={`tr-fr-${idx}`}
-                                  value={sense.translation_fr}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      senses: prev.senses.map((s, i) =>
-                                        i === idx
-                                          ? {
-                                              ...s,
-                                              translation_fr: e.target.value,
-                                            }
-                                          : s,
-                                      ),
-                                    }))
-                                  }
-                                  placeholder="Sens en français"
-                                />
-                              </div>
-
-                              <div className="space-y-1">
-                                <Label htmlFor={`tr-en-${idx}`}>
-                                  Traduction anglaise
-                                </Label>
-                                <Input
-                                  id={`tr-en-${idx}`}
-                                  value={sense.translation_en}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      senses: prev.senses.map((s, i) =>
-                                        i === idx
-                                          ? {
-                                              ...s,
-                                              translation_en: e.target.value,
-                                            }
-                                          : s,
-                                      ),
-                                    }))
-                                  }
-                                  placeholder="English gloss"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div className="space-y-1">
-                                <Label htmlFor={`ex-src-${idx}`}>
-                                  Exemple en langue cible
-                                </Label>
-                                <Input
-                                  id={`ex-src-${idx}`}
-                                  value={sense.example_source}
-                                  onFocus={(e) => {
-                                    activeInputRef.current = e.currentTarget;
-                                    setActiveField({
-                                      kind: 'example',
-                                      index: idx,
-                                    });
-                                  }}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      senses: prev.senses.map((s, i) =>
-                                        i === idx
-                                          ? {
-                                              ...s,
-                                              example_source: e.target.value,
-                                            }
-                                          : s,
-                                      ),
-                                    }))
-                                  }
-                                  className="font-target"
-                                  placeholder="Phrase d’exemple..."
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label htmlFor={`ex-fr-${idx}`}>
-                                  Traduction de l’exemple (FR)
-                                </Label>
-                                <Input
-                                  id={`ex-fr-${idx}`}
-                                  value={sense.example_fr}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      senses: prev.senses.map((s, i) =>
-                                        i === idx
-                                          ? {...s, example_fr: e.target.value}
-                                          : s,
-                                      ),
-                                    }))
-                                  }
-                                  placeholder="Traduction française..."
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Notes du cahier */}
-                    <div className="space-y-1.5 border-t border-border pt-4">
-                      <Label htmlFor="qe-notes">Notes du cahier</Label>
-                      <Input
-                        id="qe-notes"
-                        value={draft.notes}
+              {showMoreFields && (
+                <div
+                  id="qe-more-fields-panel"
+                  className="space-y-5 rounded-lg bg-muted/25 p-4"
+                >
+                  {/* Type et Statut déplacés dans Plus de champs */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="qe-type">Type</Label>
+                      <select
+                        id="qe-type"
+                        value={draft.entryType}
                         onChange={(e) =>
-                          setDraft((prev) => ({...prev, notes: e.target.value}))
+                          setDraft((prev) => ({
+                            ...prev,
+                            entryType: e.target.value as EntryType,
+                          }))
                         }
-                        placeholder="Page du cahier, contexte de collecte..."
+                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                      >
+                        <option value="word">Mot</option>
+                        <option value="phrase">Expression courte</option>
+                        <option value="expression">Expression</option>
+                        <option value="proverb">Proverbe</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="qe-status">Statut</Label>
+                      <select
+                        id="qe-status"
+                        value={draft.targetStatus}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            targetStatus: e.target.value as EntryStatus,
+                          }))
+                        }
+                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                      >
+                        <option value="validated">Validé (publié)</option>
+                        <option value="pending">En attente</option>
+                        <option value="draft">Brouillon</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Prononciation, Notes tonales, Variante */}
+                  <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="qe-ipa">
+                        Prononciation (alphabet phonétique)
+                      </Label>
+                      <Input
+                        id="qe-ipa"
+                        value={draft.ipa}
+                        onFocus={(e) => {
+                          activeInputRef.current = e.currentTarget;
+                          setActiveField({kind: 'ipa'});
+                        }}
+                        onChange={(e) =>
+                          setDraft((prev) => ({...prev, ipa: e.target.value}))
+                        }
+                        className="font-target"
+                        placeholder="[...]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="qe-tones">Notes tonales</Label>
+                      <Input
+                        id="qe-tones"
+                        value={draft.toneNotes}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            toneNotes: e.target.value,
+                          }))
+                        }
+                        placeholder="Ex. ton haut-bas"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="qe-variant">Variante ou village</Label>
+                      <Input
+                        id="qe-variant"
+                        value={draft.variant}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            variant: e.target.value,
+                          }))
+                        }
+                        placeholder="Optionnel"
                       />
                     </div>
                   </div>
-                )}
-              </div>
 
-              {formError && (
-                <p className="text-sm text-destructive" role="alert">
-                  {formError}
-                </p>
+                  {/* Détails du sens principal */}
+                  <div className="space-y-3 border-t border-border pt-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-0">Catégorie grammaticale</Label>
+                        <Input
+                          id="pos-0"
+                          value={draft.senses[0]?.part_of_speech ?? ''}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              senses: prev.senses.map((s, i) =>
+                                i === 0
+                                  ? {...s, part_of_speech: e.target.value}
+                                  : s,
+                              ),
+                            }))
+                          }
+                          placeholder="nom, verbe..."
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="tr-en-0">
+                          Traduction anglaise (optionnel)
+                        </Label>
+                        <Input
+                          id="tr-en-0"
+                          value={draft.senses[0]?.translation_en ?? ''}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              senses: prev.senses.map((s, i) =>
+                                i === 0
+                                  ? {...s, translation_en: e.target.value}
+                                  : s,
+                              ),
+                            }))
+                          }
+                          placeholder="English gloss"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="ex-src-0">
+                          Exemple en langue cible
+                        </Label>
+                        <Input
+                          id="ex-src-0"
+                          value={draft.senses[0]?.example_source ?? ''}
+                          onFocus={(e) => {
+                            activeInputRef.current = e.currentTarget;
+                            setActiveField({kind: 'example', index: 0});
+                          }}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              senses: prev.senses.map((s, i) =>
+                                i === 0
+                                  ? {...s, example_source: e.target.value}
+                                  : s,
+                              ),
+                            }))
+                          }
+                          className="font-target"
+                          placeholder="Phrase d’exemple..."
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="ex-fr-0">
+                          Traduction de l’exemple (FR)
+                        </Label>
+                        <Input
+                          id="ex-fr-0"
+                          value={draft.senses[0]?.example_fr ?? ''}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              senses: prev.senses.map((s, i) =>
+                                i === 0 ? {...s, example_fr: e.target.value} : s,
+                              ),
+                            }))
+                          }
+                          placeholder="Traduction française..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Formes liées */}
+                  <div className="space-y-2 border-t border-border pt-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium leading-none text-foreground">
+                        Formes liées (pluriel, conjugaison...)
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            forms: [...prev.forms, {label: '', form: ''}],
+                          }))
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ajouter une forme</span>
+                      </Button>
+                    </div>
+
+                    {draft.forms.map((f, idx) => (
+                      <div key={idx} className="grid gap-2 sm:grid-cols-5">
+                        <Input
+                          className="sm:col-span-2"
+                          placeholder="Étiquette (ex. pluriel)"
+                          value={f.label}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              forms: prev.forms.map((item, i) =>
+                                i === idx ? {...item, label: e.target.value} : item,
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          className="font-target sm:col-span-2"
+                          placeholder="Forme en langue cible"
+                          value={f.form}
+                          onFocus={(e) => {
+                            activeInputRef.current = e.currentTarget;
+                            setActiveField({kind: 'form', index: idx});
+                          }}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              forms: prev.forms.map((item, i) =>
+                                i === idx ? {...item, form: e.target.value} : item,
+                              ),
+                            }))
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Supprimer cette forme"
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              forms: prev.forms.filter((_, i) => i !== idx),
+                            }))
+                          }
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Sens supplémentaires */}
+                  <div className="space-y-4 border-t border-border pt-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium leading-none text-foreground">
+                        Sens supplémentaires
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            senses: [
+                              ...prev.senses,
+                              {
+                                part_of_speech: '',
+                                translation_fr: '',
+                                translation_en: '',
+                                example_source: '',
+                                example_fr: '',
+                              },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ajouter un sens</span>
+                      </Button>
+                    </div>
+
+                    {draft.senses.slice(1).map((sense, sliceIdx) => {
+                      const idx = sliceIdx + 1;
+                      return (
+                        <div
+                          key={idx}
+                          className="space-y-3 border-t border-border pt-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                              Sens {idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  senses: prev.senses.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="text-xs text-destructive hover:underline cursor-pointer"
+                            >
+                              Retirer ce sens
+                            </button>
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="space-y-1">
+                              <Label htmlFor={`pos-${idx}`}>
+                                Catégorie grammaticale
+                              </Label>
+                              <Input
+                                id={`pos-${idx}`}
+                                value={sense.part_of_speech}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.map((s, i) =>
+                                      i === idx
+                                        ? {
+                                            ...s,
+                                            part_of_speech: e.target.value,
+                                          }
+                                        : s,
+                                    ),
+                                  }))
+                                }
+                                placeholder="nom, verbe..."
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label htmlFor={`tr-fr-${idx}`}>
+                                Traduction française *
+                              </Label>
+                              <Input
+                                id={`tr-fr-${idx}`}
+                                value={sense.translation_fr}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.map((s, i) =>
+                                      i === idx
+                                        ? {
+                                            ...s,
+                                            translation_fr: e.target.value,
+                                          }
+                                        : s,
+                                    ),
+                                  }))
+                                }
+                                placeholder="Sens en français"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label htmlFor={`tr-en-${idx}`}>
+                                Traduction anglaise
+                              </Label>
+                              <Input
+                                id={`tr-en-${idx}`}
+                                value={sense.translation_en}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.map((s, i) =>
+                                      i === idx
+                                        ? {
+                                            ...s,
+                                            translation_en: e.target.value,
+                                          }
+                                        : s,
+                                    ),
+                                  }))
+                                }
+                                placeholder="English gloss"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor={`ex-src-${idx}`}>
+                                Exemple en langue cible
+                              </Label>
+                              <Input
+                                id={`ex-src-${idx}`}
+                                value={sense.example_source}
+                                onFocus={(e) => {
+                                  activeInputRef.current = e.currentTarget;
+                                  setActiveField({
+                                    kind: 'example',
+                                    index: idx,
+                                  });
+                                }}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.map((s, i) =>
+                                      i === idx
+                                        ? {
+                                            ...s,
+                                            example_source: e.target.value,
+                                          }
+                                        : s,
+                                    ),
+                                  }))
+                                }
+                                className="font-target"
+                                placeholder="Phrase d’exemple..."
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`ex-fr-${idx}`}>
+                                Traduction de l’exemple (FR)
+                              </Label>
+                              <Input
+                                id={`ex-fr-${idx}`}
+                                value={sense.example_fr}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    senses: prev.senses.map((s, i) =>
+                                      i === idx
+                                        ? {...s, example_fr: e.target.value}
+                                        : s,
+                                    ),
+                                  }))
+                                }
+                                placeholder="Traduction française..."
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Notes du cahier */}
+                  <div className="space-y-1.5 border-t border-border pt-4">
+                    <Label htmlFor="qe-notes">Notes du cahier</Label>
+                    <Input
+                      id="qe-notes"
+                      value={draft.notes}
+                      onChange={(e) =>
+                        setDraft((prev) => ({...prev, notes: e.target.value}))
+                      }
+                      placeholder="Page du cahier, contexte de collecte..."
+                    />
+                  </div>
+                </div>
               )}
-              {statusMessage && (
-                <p className="text-sm text-primary" role="status">
-                  {statusMessage}
-                </p>
-              )}
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <Button type="submit" size="lg" className="w-full sm:w-auto">
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>Enregistrer et suivant (Ctrl+Entrée)</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </form>
+            {formError && (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            )}
+            {statusMessage && (
+              <p className="text-sm text-primary" role="status">
+                {statusMessage}
+              </p>
+            )}
 
-        {/* Colonne latérale : Outbox IndexedDB & Export CSV/JSON */}
-        <div className="space-y-6 lg:col-span-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-display text-xl">
-                File d’envoi (Outbox)
-              </CardTitle>
-              <CardDescription>
-                Aucun élément n’est supprimé avant confirmation du serveur.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-lg border border-border bg-background p-2">
-                  <p className="text-muted-foreground">En attente</p>
-                  <p className="mt-0.5 text-base font-semibold tabular-nums">
-                    {outbox.pendingCount}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border bg-background p-2">
-                  <p className="text-muted-foreground">Envoyés</p>
-                  <p className="mt-0.5 text-base font-semibold text-primary tabular-nums">
-                    {outbox.syncedCount}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border bg-background p-2">
-                  <p className="text-muted-foreground">Erreurs</p>
-                  <p className="mt-0.5 text-base font-semibold text-destructive tabular-nums">
-                    {outbox.errorCount}
-                  </p>
-                </div>
-              </div>
+            <div className="pt-2">
+              <Button type="submit" size="lg" className="w-full sm:w-auto">
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span>Enregistrer et suivant (Ctrl+Entrée)</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </form>
 
-              <div className="flex flex-wrap gap-2">
-                <Button
+      {/* Tiroir File d’envoi & Export CSV/JSON */}
+      {outboxDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-black/50"
+            onClick={closeOutboxDrawer}
+          />
+          <aside
+            id="qe-outbox-drawer"
+            data-testid="qe-outbox-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="File d’envoi et export"
+            className="relative z-10 flex h-full w-full max-w-md flex-col justify-between overflow-y-auto bg-background p-5 shadow-xl"
+          >
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h2 className="font-display text-xl font-semibold text-foreground">
+                  File d’envoi (Outbox)
+                </h2>
+                <button
+                  ref={outboxCloseRef}
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    outbox.syncing ||
-                    !outbox.isOnline ||
-                    (outbox.pendingCount === 0 && outbox.errorCount === 0)
-                  }
-                  onClick={() => void outbox.syncAll()}
+                  onClick={closeOutboxDrawer}
+                  aria-label="Fermer la file d’envoi"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Synchroniser</span>
-                </Button>
-                {outbox.syncedCount > 0 && (
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-xs text-muted-foreground">
+                  Aucun élément n’est supprimé avant confirmation du serveur.
+                </p>
+
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-muted-foreground">En attente</p>
+                    <p className="mt-0.5 text-base font-semibold tabular-nums">
+                      {outbox.pendingCount}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-muted-foreground">Envoyés</p>
+                    <p className="mt-0.5 text-base font-semibold text-primary tabular-nums">
+                      {outbox.syncedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 p-2.5">
+                    <p className="text-muted-foreground">Erreurs</p>
+                    <p className="mt-0.5 text-base font-semibold text-destructive tabular-nums">
+                      {outbox.errorCount}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
-                    onClick={() => void outbox.clearSynced()}
+                    disabled={
+                      outbox.syncing ||
+                      !outbox.isOnline ||
+                      (outbox.pendingCount === 0 && outbox.errorCount === 0)
+                    }
+                    onClick={() => void outbox.syncAll()}
                   >
-                    Effacer confirmés
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Synchroniser</span>
                   </Button>
+                  {outbox.syncedCount > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void outbox.clearSynced()}
+                    >
+                      Effacer confirmés
+                    </Button>
+                  )}
+                </div>
+
+                {outbox.items.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    La file d’envoi est vide.
+                  </p>
+                ) : (
+                  <ul className="max-h-60 divide-y divide-border overflow-y-auto text-xs">
+                    {outbox.items.slice(0, 12).map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-start justify-between gap-2 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-target truncate font-bold text-foreground">
+                            {item.payload.headword}
+                            {item.pendingAudio ? ' · audio' : ''}
+                          </p>
+                          {item.errorMessage && (
+                            <p className="text-destructive">
+                              {item.errorMessage}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-muted-foreground">
+                          {item.status === 'synced' ? (
+                            <span className="inline-flex items-center gap-1 text-primary">
+                              <CheckCircle2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              envoyé
+                            </span>
+                          ) : item.status === 'error' ? (
+                            <span className="text-destructive">erreur</span>
+                          ) : (
+                            <span>en attente</span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
 
-              {outbox.items.length === 0 ? (
+              <div className="space-y-3 border-t border-border pt-5">
+                <h3 className="font-display text-lg font-semibold text-foreground">
+                  Exporter mes données
+                </h3>
                 <p className="text-xs text-muted-foreground">
-                  La file d’envoi est vide.
+                  Récupérez votre corpus en CSV (UTF-8 BOM) ou JSON à tout
+                  moment.
                 </p>
-              ) : (
-                <ul className="max-h-64 divide-y divide-border overflow-y-auto text-xs">
-                  {outbox.items.slice(0, 12).map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-start justify-between gap-2 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-target truncate font-bold text-foreground">
-                          {item.payload.headword}
-                          {item.pendingAudio ? ' · audio' : ''}
-                        </p>
-                        {item.errorMessage && (
-                          <p className="text-destructive">
-                            {item.errorMessage}
-                          </p>
-                        )}
-                      </div>
-                      <span className="shrink-0 text-muted-foreground">
-                        {item.status === 'synced' ? (
-                          <span className="inline-flex items-center gap-1 text-primary">
-                            <CheckCircle2
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            envoyé
-                          </span>
-                        ) : item.status === 'error' ? (
-                          <span className="text-destructive">erreur</span>
-                        ) : (
-                          <span>en attente</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-display text-xl">
-                Export des données
-              </CardTitle>
-              <CardDescription>
-                Récupérez votre corpus en CSV (UTF-8 BOM) ou JSON à tout moment.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={exportValidatedOnly}
-                  onChange={(e) => setExportValidatedOnly(e.target.checked)}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span>Exporter uniquement les entrées validées</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleExport('csv')}
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>CSV</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleExport('json')}
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>JSON</span>
-                </Button>
+                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={exportValidatedOnly}
+                    onChange={(e) => setExportValidatedOnly(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>Exporter uniquement les entrées validées</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleExport('csv')}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>CSV</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleExport('json')}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>JSON</span>
+                  </Button>
+                </div>
               </div>
-            </CardContent>
-          </Card>
+
+              {persistStatus !== 'persisted' && (
+                <div
+                  role="alert"
+                  className="space-y-3 border-t border-border pt-5 text-xs"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <p className="text-foreground">
+                      Stockage local non garanti persistant : installez la PWA
+                      ou activez la persistance pour protéger la file d’envoi.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {persistStatus === 'not-persisted' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void requestPersistence()}
+                      >
+                        Activer la persistance
+                      </Button>
+                    )}
+                    <PWAInstallButton />
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
-      </div>
+      )}
     </div>
   );
 }

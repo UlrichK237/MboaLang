@@ -5,7 +5,7 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -28,6 +28,9 @@ import type {
   ModerationDecision,
   Review,
 } from '@/src/lib/lexicon/types';
+import {cn} from '@/src/lib/utils';
+
+type ModerationTabId = 'entrees' | 'audios' | 'historique';
 
 export function ModerationPage() {
   const {locale} = useI18n();
@@ -36,7 +39,7 @@ export function ModerationPage() {
   const repo = useMemo(() => getLexiconRepository(), []);
   const supabaseReady = isSupabaseConfigured();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedLanguageId = searchParams.get('lang') ?? '';
 
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -50,6 +53,10 @@ export function ModerationPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  const tabRefs = useRef<
+    Partial<Record<ModerationTabId, HTMLButtonElement | null>>
+  >({});
 
   const canModerate = Boolean(
     selectedLanguageId &&
@@ -132,6 +139,54 @@ export function ModerationPage() {
     }
     return items;
   }, [entries]);
+
+  const tabs = useMemo(
+    () => [
+      {
+        id: 'entrees' as ModerationTabId,
+        label: isFr ? 'Entrées' : 'Entries',
+        badge: pendingEntries.length,
+      },
+      {
+        id: 'audios' as ModerationTabId,
+        label: 'Audios',
+        badge: pendingAudios.length,
+      },
+      {
+        id: 'historique' as ModerationTabId,
+        label: isFr ? 'Historique' : 'History',
+        badge: recentReviews.length,
+      },
+    ],
+    [isFr, pendingAudios.length, pendingEntries.length, recentReviews.length],
+  );
+
+  const requestedTab = searchParams.get('onglet') as ModerationTabId | null;
+  const activeTab: ModerationTabId =
+    requestedTab && tabs.some((t) => t.id === requestedTab)
+      ? requestedTab
+      : 'entrees';
+
+  const selectTab = (tabId: ModerationTabId) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('onglet', tabId);
+    setSearchParams(next, {replace: true});
+  };
+
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const delta = e.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = (currentIndex + delta + tabs.length) % tabs.length;
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+      selectTab(nextTab.id);
+      tabRefs.current[nextTab.id]?.focus();
+    }
+  };
 
   const loadAudioPlaybackUrl = async (audio: AudioRecording) => {
     if (audio.preview_url) {
@@ -230,26 +285,26 @@ export function ModerationPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-border pb-6">
-        <p className="text-xs font-medium text-muted-foreground">
-          {isFr
-            ? 'Équipe linguistique · Modération'
-            : 'Language staff · Moderation'}
-        </p>
-        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {isFr
-            ? 'File de validation des entrées et audios'
-            : 'Entries and audio moderation queue'}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          {isFr
-            ? 'Relisez les contributions en attente, écoutez les enregistrements privés avant publication et consignez chaque décision.'
-            : 'Review pending submissions, listen to private audio clips before publication, and log every moderation decision.'}
-        </p>
-      </div>
+    <div className="mx-auto max-w-[1100px] space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">
+            {isFr
+              ? 'Équipe linguistique · Modération'
+              : 'Language staff · Moderation'}
+          </p>
+          <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            {isFr
+              ? 'File de validation'
+              : 'Moderation queue'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            {isFr
+              ? 'Relisez les contributions en attente, écoutez les enregistrements privés avant publication et consignez chaque décision.'
+              : 'Review pending submissions, listen to private audio clips before publication, and log every moderation decision.'}
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="w-full max-w-xs">
           <label
             htmlFor="mod-lang"
@@ -274,18 +329,6 @@ export function ModerationPage() {
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs tabular-nums text-muted-foreground">
-          <span>
-            {pendingEntries.length}{' '}
-            {isFr ? 'entrées en attente' : 'pending entries'}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {pendingAudios.length}{' '}
-            {isFr ? 'audios en attente' : 'pending audios'}
-          </span>
         </div>
       </div>
 
@@ -335,275 +378,357 @@ export function ModerationPage() {
         </p>
       )}
 
-      {/* 1. Entrées en attente */}
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">
-          {isFr ? 'Entrées lexicales en attente' : 'Pending lexical entries'}
-        </h2>
-
-        {loading ? (
-          <div className="h-28 animate-pulse rounded-xl border border-border bg-card" />
-        ) : pendingEntries.length === 0 ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              {isFr
-                ? 'Aucune entrée en attente pour cette langue.'
-                : 'No pending entries for this language.'}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {pendingEntries.map((entry) => (
-              <Card key={entry.id}>
-                <CardHeader>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <CardTitle className="font-target text-2xl font-bold">
-                      {entry.headword}
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                      {entry.entry_type} · {entry.source}
-                      {entry.variant ? ` · ${entry.variant}` : ''}
-                    </p>
-                  </div>
-                  {(entry.ipa || entry.tone_notes) && (
-                    <CardDescription>
-                      {entry.ipa && (
-                        <span className="font-target mr-3">/{entry.ipa}/</span>
-                      )}
-                      {entry.tone_notes}
-                    </CardDescription>
+      <div className="space-y-6">
+        <div
+          role="tablist"
+          aria-label={isFr ? 'Files de modération' : 'Moderation queues'}
+          className="flex flex-wrap gap-1 border-b border-border"
+        >
+          {tabs.map((tab, index) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                id={`mod-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`mod-tabpanel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index)}
+                className={cn(
+                  'inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isSelected
+                    ? 'border-primary text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span>{tab.label}</span>
+                <span
+                  data-testid={`mod-badge-${tab.id}`}
+                  className={cn(
+                    'inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                    tab.badge > 0
+                      ? 'bg-tint-gold text-gold-ink dark:text-gold'
+                      : 'bg-muted text-muted-foreground',
                   )}
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2 border-t border-border pt-3 text-sm">
-                    {entry.senses.map((s) => (
-                      <div key={s.id}>
+                >
+                  {tab.badge}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 1. Entrées en attente */}
+        {activeTab === 'entrees' && (
+          <section
+            id="mod-tabpanel-entrees"
+            role="tabpanel"
+            aria-labelledby="mod-tab-entrees"
+            className="space-y-4"
+          >
+            {loading ? (
+              <div className="h-28 animate-pulse rounded-xl border border-border bg-card" />
+            ) : pendingEntries.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-sm text-muted-foreground">
+                  {isFr
+                    ? 'Aucune entrée en attente pour cette langue.'
+                    : 'No pending entries for this language.'}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {pendingEntries.map((entry) => (
+                  <Card key={entry.id}>
+                    <CardHeader>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <CardTitle className="font-target text-2xl font-bold">
+                          {entry.headword}
+                        </CardTitle>
                         <p className="text-xs text-muted-foreground">
-                          <span className="tabular-nums">{s.position}.</span>{' '}
-                          {s.part_of_speech ?? '—'}
+                          {entry.entry_type} · {entry.source}
+                          {entry.variant ? ` · ${entry.variant}` : ''}
                         </p>
-                        {s.translations.map((tr) => (
-                          <p key={tr.id}>
-                            <span className="text-xs uppercase text-muted-foreground">
-                              [{tr.lang_code}]
-                            </span>{' '}
-                            {tr.text}
-                          </p>
+                      </div>
+                      {(entry.ipa || entry.tone_notes) && (
+                        <CardDescription>
+                          {entry.ipa && (
+                            <span className="font-target mr-3">
+                              /{entry.ipa}/
+                            </span>
+                          )}
+                          {entry.tone_notes}
+                        </CardDescription>
+                      )}
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2 border-t border-border pt-3 text-sm">
+                        {entry.senses.map((s) => (
+                          <div key={s.id}>
+                            <p className="text-xs text-muted-foreground">
+                              <span className="tabular-nums">
+                                {s.position}.
+                              </span>{' '}
+                              {s.part_of_speech ?? '—'}
+                            </p>
+                            {s.translations.map((tr) => (
+                              <p key={tr.id}>
+                                <span className="text-xs uppercase text-muted-foreground">
+                                  [{tr.lang_code}]
+                                </span>{' '}
+                                {tr.text}
+                              </p>
+                            ))}
+                            {s.examples.map((ex) => (
+                              <p
+                                key={ex.id}
+                                className="mt-1 text-xs text-muted-foreground"
+                              >
+                                <span className="font-target text-foreground">
+                                  « {ex.text_source} »
+                                </span>{' '}
+                                — {ex.text_fr}
+                              </p>
+                            ))}
+                          </div>
                         ))}
-                        {s.examples.map((ex) => (
-                          <p
-                            key={ex.id}
-                            className="mt-1 text-xs text-muted-foreground"
+                      </div>
+
+                      {entry.notes && (
+                        <p className="text-xs text-muted-foreground">
+                          {entry.notes}
+                        </p>
+                      )}
+
+                      <div className="space-y-3 border-t border-border pt-3">
+                        <Input
+                          value={comments[entry.id] ?? ''}
+                          onChange={(e) =>
+                            setComments((prev) => ({
+                              ...prev,
+                              [entry.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={
+                            isFr
+                              ? 'Commentaire de révision (obligatoire en cas de rejet)...'
+                              : 'Review comment (required on rejection)...'
+                          }
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={!canModerate || busyId === entry.id}
+                            onClick={() =>
+                              void handleModerateEntry(entry.id, 'rejected')
+                            }
                           >
-                            <span className="font-target text-foreground">
-                              « {ex.text_source} »
-                            </span>{' '}
-                            — {ex.text_fr}
-                          </p>
-                        ))}
+                            <XCircle className="h-4 w-4" aria-hidden="true" />
+                            <span>{isFr ? 'Rejeter' : 'Reject'}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="min-h-[44px]"
+                            disabled={!canModerate || busyId === entry.id}
+                            onClick={() =>
+                              void handleModerateEntry(entry.id, 'approved')
+                            }
+                          >
+                            <CheckCircle2
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
+                            <span>{isFr ? 'Valider' : 'Approve'}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 2. Audios en attente */}
+        {activeTab === 'audios' && (
+          <section
+            id="mod-tabpanel-audios"
+            role="tabpanel"
+            aria-labelledby="mod-tab-audios"
+            className="space-y-4"
+          >
+            {pendingAudios.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-sm text-muted-foreground">
+                  {isFr
+                    ? 'Aucun enregistrement audio en attente.'
+                    : 'No pending audio recordings.'}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {pendingAudios.map(({entry, audio}) => {
+                  const playUrl = signedUrls[audio.id] ?? audio.preview_url;
+                  return (
+                    <Card key={audio.id}>
+                      <CardHeader>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <CardTitle className="font-target text-xl font-bold">
+                            <Volume2
+                              className="mr-2 inline h-4 w-4 text-primary"
+                              aria-hidden="true"
+                            />
+                            {entry.headword}
+                          </CardTitle>
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {formatDurationMs(audio.duration_ms)} ·{' '}
+                            {formatBytesKB(audio.file_size_bytes)} ·{' '}
+                            {audio.speaker_name ?? 'Locuteur'}
+                          </span>
+                        </div>
+                        <CardDescription>
+                          Consentement locuteur : {audio.consent_version}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {playUrl ? (
+                          <audio
+                            controls
+                            preload="none"
+                            src={playUrl}
+                            className="w-full"
+                          />
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void loadAudioPlaybackUrl(audio)}
+                          >
+                            <Play className="h-4 w-4" aria-hidden="true" />
+                            <span>
+                              {isFr
+                                ? 'Charger URL signée pour écoute'
+                                : 'Load signed URL to listen'}
+                            </span>
+                          </Button>
+                        )}
+
+                        <div className="space-y-3 border-t border-border pt-3">
+                          <Input
+                            value={comments[audio.id] ?? ''}
+                            onChange={(e) =>
+                              setComments((prev) => ({
+                                ...prev,
+                                [audio.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={
+                              isFr
+                                ? 'Commentaire audio (obligatoire si rejet)...'
+                                : 'Audio comment (required on rejection)...'
+                            }
+                          />
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              disabled={!canModerate || busyId === audio.id}
+                              onClick={() =>
+                                void handleModerateAudio(audio.id, 'rejected')
+                              }
+                            >
+                              <XCircle className="h-4 w-4" aria-hidden="true" />
+                              <span>{isFr ? 'Rejeter' : 'Reject'}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="min-h-[44px]"
+                              disabled={!canModerate || busyId === audio.id}
+                              onClick={() =>
+                                void handleModerateAudio(audio.id, 'approved')
+                              }
+                            >
+                              <CheckCircle2
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {isFr
+                                  ? 'Approuver & promouvoir'
+                                  : 'Approve & publish'}
+                              </span>
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 3. Historique */}
+        {activeTab === 'historique' && (
+          <section
+            id="mod-tabpanel-historique"
+            role="tabpanel"
+            aria-labelledby="mod-tab-historique"
+          >
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-display text-xl">
+                  {isFr
+                    ? 'Dernières décisions de révision'
+                    : 'Recent review decisions'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {recentReviews.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {isFr
+                      ? 'Aucune décision enregistrée récemment pour cette langue.'
+                      : 'No recent review decisions for this language.'}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {recentReviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs first:pt-0 last:pb-0"
+                      >
+                        <span>
+                          <strong>{rev.target_type}</strong> · {rev.decision}
+                          {rev.comment ? ` — ${rev.comment}` : ''}
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {new Date(rev.created_at).toLocaleString()}
+                        </span>
                       </div>
                     ))}
                   </div>
-
-                  {entry.notes && (
-                    <p className="text-xs text-muted-foreground">
-                      {entry.notes}
-                    </p>
-                  )}
-
-                  <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center">
-                    <Input
-                      value={comments[entry.id] ?? ''}
-                      onChange={(e) =>
-                        setComments((prev) => ({
-                          ...prev,
-                          [entry.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={
-                        isFr
-                          ? 'Commentaire de révision (obligatoire en cas de rejet)...'
-                          : 'Review comment (required on rejection)...'
-                      }
-                      className="flex-1"
-                    />
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={!canModerate || busyId === entry.id}
-                        onClick={() =>
-                          void handleModerateEntry(entry.id, 'approved')
-                        }
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        <span>{isFr ? 'Valider' : 'Approve'}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={!canModerate || busyId === entry.id}
-                        onClick={() =>
-                          void handleModerateEntry(entry.id, 'rejected')
-                        }
-                      >
-                        <XCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>{isFr ? 'Rejeter' : 'Reject'}</span>
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                )}
+              </CardContent>
+            </Card>
+          </section>
         )}
-      </section>
-
-      {/* 2. Audios en attente */}
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">
-          {isFr
-            ? 'Enregistrements audio en attente (bucket privé)'
-            : 'Pending audio recordings (private bucket)'}
-        </h2>
-
-        {pendingAudios.length === 0 ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              {isFr
-                ? 'Aucun enregistrement audio en attente.'
-                : 'No pending audio recordings.'}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {pendingAudios.map(({entry, audio}) => {
-              const playUrl = signedUrls[audio.id] ?? audio.preview_url;
-              return (
-                <Card key={audio.id}>
-                  <CardHeader>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <CardTitle className="font-target text-xl font-bold">
-                        <Volume2
-                          className="mr-2 inline h-4 w-4 text-primary"
-                          aria-hidden="true"
-                        />
-                        {entry.headword}
-                      </CardTitle>
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        {formatDurationMs(audio.duration_ms)} ·{' '}
-                        {formatBytesKB(audio.file_size_bytes)} ·{' '}
-                        {audio.speaker_name ?? 'Locuteur'}
-                      </span>
-                    </div>
-                    <CardDescription>
-                      Consentement locuteur : {audio.consent_version}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {playUrl ? (
-                      <audio
-                        controls
-                        preload="none"
-                        src={playUrl}
-                        className="w-full"
-                      />
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void loadAudioPlaybackUrl(audio)}
-                      >
-                        <Play className="h-4 w-4" aria-hidden="true" />
-                        <span>
-                          {isFr
-                            ? 'Charger URL signée pour écoute'
-                            : 'Load signed URL to listen'}
-                        </span>
-                      </Button>
-                    )}
-
-                    <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center">
-                      <Input
-                        value={comments[audio.id] ?? ''}
-                        onChange={(e) =>
-                          setComments((prev) => ({
-                            ...prev,
-                            [audio.id]: e.target.value,
-                          }))
-                        }
-                        placeholder={
-                          isFr
-                            ? 'Commentaire audio (obligatoire si rejet)...'
-                            : 'Audio comment (required on rejection)...'
-                        }
-                        className="flex-1"
-                      />
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!canModerate || busyId === audio.id}
-                          onClick={() =>
-                            void handleModerateAudio(audio.id, 'approved')
-                          }
-                        >
-                          <CheckCircle2
-                            className="h-4 w-4"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {isFr ? 'Approuver & promouvoir' : 'Approve & publish'}
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={!canModerate || busyId === audio.id}
-                          onClick={() =>
-                            void handleModerateAudio(audio.id, 'rejected')
-                          }
-                        >
-                          <XCircle className="h-4 w-4" aria-hidden="true" />
-                          <span>{isFr ? 'Rejeter' : 'Reject'}</span>
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 3. Journal récent des décisions */}
-      {recentReviews.length > 0 && (
-        <section className="space-y-3 border-t border-border pt-6">
-          <h2 className="font-display text-lg font-semibold">
-            {isFr ? 'Dernières décisions de révision' : 'Recent review decisions'}
-          </h2>
-          <div className="divide-y divide-border rounded-xl border border-border bg-card">
-            {recentReviews.map((rev) => (
-              <div
-                key={rev.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-              >
-                <span>
-                  <strong>{rev.target_type}</strong> · {rev.decision}
-                  {rev.comment ? ` — ${rev.comment}` : ''}
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  {new Date(rev.created_at).toLocaleString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      </div>
     </div>
   );
 }

@@ -50,7 +50,7 @@ export function AboutPage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr ? 'À propos de MboaLang' : 'About MboaLang'}
@@ -101,7 +101,7 @@ export function AboutPage() {
         </Card>
 
         <section className="space-y-4 lg:col-span-7">
-          <h2 className="font-display text-2xl font-semibold tracking-tight">
+          <h2 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
             {isFr
               ? 'Langues documentées sur la plateforme'
               : 'Languages documented on the platform'}
@@ -155,7 +155,7 @@ export function AboutPage() {
                       {lang.description}
                     </p>
                     {lang.special_chars.length > 0 && (
-                      <div className="rounded-lg border border-border bg-background p-3">
+                      <div className="rounded-lg bg-muted/35 p-3">
                         <p className="text-xs text-muted-foreground">
                           {isFr
                             ? 'Caractères spéciaux configurés :'
@@ -186,7 +186,7 @@ export function AboutPage() {
             </p>
             <h2
               id="proposer-heading"
-              className="font-display text-2xl font-semibold tracking-tight"
+              className="font-display text-xl font-semibold tracking-tight sm:text-2xl"
             >
               {isFr
                 ? 'Proposer l’ajout d’une langue du Cameroun'

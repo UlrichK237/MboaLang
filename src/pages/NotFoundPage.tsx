@@ -9,8 +9,8 @@ export function NotFoundPage() {
   const isFr = locale === 'fr';
 
   return (
-    <div className="py-8" data-testid="not-found-page">
-      <Card className="w-full max-w-xl">
+    <div className="mx-auto max-w-[720px] py-8" data-testid="not-found-page">
+      <Card className="w-full">
         <CardHeader>
           <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink dark:text-gold">
             404

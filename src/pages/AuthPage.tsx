@@ -200,7 +200,9 @@ export function AuthPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div
+      className={`mx-auto ${showDevPreviewSwitcher ? 'max-w-[1100px]' : 'max-w-[720px]'} space-y-8`}
+    >
       <div className="border-b border-border pb-5">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr ? 'Compte MboaLang' : 'MboaLang Account'}
@@ -462,7 +464,7 @@ export function AuthPage() {
                   {pendingConfirmationEmail && (
                     <div
                       data-testid="resend-confirmation-box"
-                      className="rounded-lg border border-border bg-muted/40 p-3 text-xs"
+                      className="rounded-lg bg-muted/40 p-3 text-xs"
                     >
                       <p className="mb-2 text-muted-foreground">
                         {isFr

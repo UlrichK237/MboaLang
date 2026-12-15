@@ -167,7 +167,7 @@ export function EntryDetailPage() {
   );
 
   return (
-    <article className="space-y-6">
+    <article className="mx-auto max-w-[1100px] space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/dictionnaire"
@@ -291,7 +291,7 @@ export function EntryDetailPage() {
 
           {/* Sens, traductions et exemples */}
           <section className="rounded-xl border border-border bg-card p-6">
-            <h2 className="font-display text-lg font-semibold">
+            <h2 className="font-display text-xl font-semibold">
               {isFr ? 'Sens et traductions' : 'Senses and translations'}
             </h2>
 
@@ -335,7 +335,7 @@ export function EntryDetailPage() {
                       {sense.examples.map((ex) => (
                         <div
                           key={ex.id}
-                          className="rounded-lg border border-border bg-background p-3 text-sm"
+                          className="rounded-lg bg-muted/35 p-3 text-sm"
                         >
                           <p className="font-target text-base text-foreground">
                             « {ex.text_source} »
@@ -359,28 +359,28 @@ export function EntryDetailPage() {
         <aside className="space-y-6 lg:col-span-4">
           {/* Enregistrements vocaux */}
           <section className="rounded-xl border border-border bg-card p-6">
-            <div className="flex items-center gap-2">
-              <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold">
-                {isFr ? 'Prononciation audio' : 'Audio pronunciation'}
-              </h2>
-            </div>
+              <div className="flex items-center gap-2">
+                <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2 className="font-display text-xl font-semibold">
+                  {isFr ? 'Prononciation audio' : 'Audio pronunciation'}
+                </h2>
+              </div>
 
-            {visibleAudios.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {isFr
-                  ? 'Aucun enregistrement audio validé pour cette entrée.'
-                  : 'No validated audio recording for this entry yet.'}
-              </p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {visibleAudios.map((rec) => {
-                  const src = audioUrls[rec.id];
-                  return (
-                    <div
-                      key={rec.id}
-                      className="rounded-lg border border-border bg-background p-4"
-                    >
+              {visibleAudios.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {isFr
+                    ? 'Aucun enregistrement audio validé pour cette entrée.'
+                    : 'No validated audio recording for this entry yet.'}
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-border">
+                  {visibleAudios.map((rec) => {
+                    const src = audioUrls[rec.id];
+                    return (
+                      <div
+                        key={rec.id}
+                        className="py-3 first:pt-0 last:pb-0"
+                      >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>
                           {rec.speaker_name

@@ -146,8 +146,8 @@ export function HomePage() {
     '';
 
   return (
-    <div className="space-y-10">
-      <section className="grid gap-8 border-b border-border pb-10 lg:grid-cols-12 lg:items-center">
+    <div className="mx-auto max-w-[1100px] space-y-8">
+      <section className="grid gap-8 border-b border-border pb-8 lg:grid-cols-12 lg:items-center">
         <div className="space-y-6 lg:col-span-8">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-semibold tracking-wider text-gold-ink dark:text-gold uppercase">
@@ -311,10 +311,10 @@ export function HomePage() {
       )}
 
       {/* Section "Choisis une langue" */}
-      <section aria-labelledby="choose-language-heading" className="space-y-5">
+      <section aria-labelledby="choose-language-heading" className="space-y-4">
         <h2
           id="choose-language-heading"
-          className="font-display text-2xl font-semibold tracking-tight sm:text-3xl"
+          className="font-display text-xl font-semibold tracking-tight sm:text-2xl"
         >
           {t.home.chooseLanguageTitle}
         </h2>

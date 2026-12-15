@@ -500,7 +500,7 @@ export function LanguageWizard({
             </div>
 
             {/* Identifiant court dans bloc Avancé */}
-            <div className="rounded-lg border border-border bg-muted/20 p-3">
+            <div className="rounded-lg bg-muted/30 p-3">
               <button
                 type="button"
                 onClick={() => setAdvancedOpen((v) => !v)}
@@ -563,7 +563,7 @@ export function LanguageWizard({
                         </Button>
                       </div>
 
-                      <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
+                      <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-xs text-foreground">
                         <AlertTriangle
                           className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
                           aria-hidden="true"
@@ -806,7 +806,7 @@ export function LanguageWizard({
             {selectedLicenseInfo.commercialWarning && (
               <div
                 role="note"
-                className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-foreground"
+                className="flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3.5 text-xs leading-relaxed text-foreground"
               >
                 <AlertTriangle
                   className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"

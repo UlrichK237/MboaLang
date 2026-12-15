@@ -81,15 +81,18 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     expect(container.textContent).toContain(
       'Enregistrer et suivant (Ctrl+Entrée)',
     );
-    expect(container.textContent).toContain('File d’envoi (Outbox)');
-    expect(container.textContent).toContain('Export des données');
+    expect(container.querySelector('[data-testid="qe-session-counters"]')?.textContent).toContain('Session :');
+    expect(container.querySelector('[data-testid="qe-status-pill"]')?.textContent).toContain('Validé');
+    expect(container.querySelector('[data-testid="qe-outbox-drawer-trigger"]')).not.toBeNull();
+    // Le tiroir est fermé par défaut
+    expect(container.querySelector('[data-testid="qe-outbox-drawer"]')).toBeNull();
 
     // Zéro jargon technique
     expect(container.textContent).not.toContain('Lemme');
     expect(container.textContent).not.toContain('API (optionnel)');
     expect(container.textContent).not.toContain('Locution');
 
-    // "Plus de champs" replié par défaut
+    // "Plus de champs" replié par défaut (contient Type, Statut et champs avancés)
     const moreBtn = container.querySelector(
       '#qe-more-fields-toggle',
     ) as HTMLButtonElement | null;
@@ -97,6 +100,8 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     expect(moreBtn?.textContent).toContain('Plus de champs');
     expect(moreBtn?.getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelector('#qe-more-fields-panel')).toBeNull();
+    expect(container.querySelector('#qe-type')).toBeNull();
+    expect(container.querySelector('#qe-status')).toBeNull();
     expect(container.querySelector('#qe-ipa')).toBeNull();
     expect(container.querySelector('#qe-tones')).toBeNull();
     expect(container.querySelector('#qe-variant')).toBeNull();
@@ -108,6 +113,8 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     });
     expect(moreBtn?.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelector('#qe-more-fields-panel')).not.toBeNull();
+    expect(container.querySelector('#qe-type')).not.toBeNull();
+    expect(container.querySelector('#qe-status')).not.toBeNull();
     expect(container.querySelector('#qe-ipa')).not.toBeNull();
     expect(container.querySelector('#qe-tones')).not.toBeNull();
     expect(container.querySelector('#qe-variant')).not.toBeNull();
@@ -143,7 +150,7 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     expect(container.querySelector('#qe-more-fields-panel')).not.toBeNull();
   });
 
-  it('conserve enregistrement Ctrl+Entrée, détection de doublons, outbox et export', async () => {
+  it('conserve enregistrement Ctrl+Entrée, détection de doublons, tiroir outbox et export', async () => {
     const repo = lexiconModule.getLexiconRepository();
     const createSpy = vi.spyOn(repo, 'createEntry');
     const downloadSpy = vi
@@ -213,13 +220,32 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     expect((container.querySelector('#tr-fr-0') as HTMLInputElement).value).toBe('');
     expect(container.textContent).toContain('confirmé par le serveur');
 
-    // Export CSV fonctionne toujours
-    const csvBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.trim() === 'CSV',
+    // Ouverture du tiroir File d'envoi & Export
+    const drawerTrigger = container.querySelector(
+      '[data-testid="qe-outbox-drawer-trigger"]',
+    ) as HTMLButtonElement | null;
+    await act(async () => {
+      drawerTrigger?.click();
+    });
+    const drawer = container.querySelector('[data-testid="qe-outbox-drawer"]');
+    expect(drawer).not.toBeNull();
+    expect(drawer?.getAttribute('role')).toBe('dialog');
+    expect(drawer?.textContent).toContain('File d’envoi (Outbox)');
+    expect(drawer?.textContent).toContain('Exporter mes données');
+
+    // Export CSV fonctionne depuis le tiroir
+    const csvBtn = Array.from(drawer?.querySelectorAll('button') ?? []).find(
+      (b) => b.textContent?.trim() === 'CSV',
     );
     await act(async () => {
       csvBtn?.click();
     });
     expect(downloadSpy).toHaveBeenCalledTimes(1);
+
+    // Fermeture via Échap
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    });
+    expect(container.querySelector('[data-testid="qe-outbox-drawer"]')).toBeNull();
   });
 });

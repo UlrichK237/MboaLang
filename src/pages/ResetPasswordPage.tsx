@@ -64,7 +64,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-[720px] space-y-8">
       <div className="border-b border-border pb-5">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr ? 'Sécurité du compte' : 'Account security'}
@@ -74,9 +74,7 @@ export function ResetPasswordPage() {
         </h1>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-6">
-          <Card className="w-full max-w-xl">
+      <Card className="w-full">
             <CardHeader>
               <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +96,7 @@ export function ResetPasswordPage() {
             <CardContent className="space-y-4">
               {done ? (
                 <div className="space-y-4" data-testid="reset-password-success">
-                  <div className="flex items-start gap-2.5 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm text-foreground">
+                  <div className="flex items-start gap-2.5 rounded-lg bg-primary/10 p-3 text-sm text-foreground">
                     <CheckCircle2
                       className="mt-0.5 h-4 w-4 shrink-0 text-primary"
                       aria-hidden="true"
@@ -200,8 +198,6 @@ export function ResetPasswordPage() {
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
     </div>
   );
 }
