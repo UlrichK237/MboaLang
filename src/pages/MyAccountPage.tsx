@@ -177,7 +177,7 @@ export function MyAccountPage() {
 
   if (authLoading) {
     return (
-      <div className="mx-auto max-w-[720px] space-y-6">
+      <div className="w-full space-y-6">
         <div className="h-20 animate-pulse rounded-xl border border-border bg-card" />
         <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
       </div>
@@ -206,7 +206,7 @@ export function MyAccountPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="border-b border-border pb-5">
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Mon compte' : 'My account'}

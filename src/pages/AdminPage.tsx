@@ -353,7 +353,7 @@ export function AdminPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">

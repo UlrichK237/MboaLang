@@ -414,7 +414,7 @@ export function BulkImportPage() {
   const previewSlice = parsedFile ? parsedFile.rows.slice(0, 5) : [];
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {isFr ? 'Administration' : 'Administration'}

@@ -558,7 +558,7 @@ export function QuickEntryPage() {
 
   if (!canDirectQuickEntry) {
     return (
-      <div className="mx-auto max-w-[720px] space-y-8">
+      <div className="w-full space-y-8">
         <section className="border-b border-border pb-5">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Saisie rapide du cahier
@@ -592,7 +592,7 @@ export function QuickEntryPage() {
   const outboxWaitingCount = outbox.pendingCount + outbox.errorCount;
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-8">
+    <div className="w-full space-y-8">
       {/* En-tête compact + compteur 1 ligne + tiroir Outbox/Export */}
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>

@@ -146,7 +146,7 @@ export function HomePage() {
     '';
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-8">
+    <div className="w-full space-y-8">
       <section className="grid gap-8 border-b border-border pb-8 lg:grid-cols-12 lg:items-center">
         <div className="space-y-6 lg:col-span-8">
           <div className="flex items-center justify-between gap-3">

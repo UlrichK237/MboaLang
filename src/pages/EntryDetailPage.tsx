@@ -130,7 +130,7 @@ export function EntryDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="w-full space-y-4">
         <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
         <div className="h-56 animate-pulse rounded-xl border border-border bg-card" />
       </div>
@@ -139,7 +139,7 @@ export function EntryDetailPage() {
 
   if (errorMsg || !entry) {
     return (
-      <div className="space-y-4">
+      <div className="w-full space-y-4">
         <Link
           to="/dictionnaire"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -147,7 +147,7 @@ export function EntryDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{isFr ? 'Retour au dictionnaire' : 'Back to dictionary'}</span>
         </Link>
-        <div className="w-full max-w-xl rounded-xl border border-border bg-card p-6">
+        <div className="w-full rounded-xl border border-border bg-card p-6">
           <h1 className="font-display text-2xl font-semibold">
             {isFr ? 'Entrée introuvable' : 'Entry not found'}
           </h1>
@@ -167,7 +167,7 @@ export function EntryDetailPage() {
   );
 
   return (
-    <article className="mx-auto max-w-[1100px] space-y-8">
+    <article className="w-full space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/dictionnaire"
@@ -200,8 +200,8 @@ export function EntryDetailPage() {
         </Button>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-8">
+      <div className="space-y-6">
+        <div className="space-y-6">
           {/* En-tête lexicale */}
           <header className="rounded-xl border border-border bg-card p-6">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -356,7 +356,7 @@ export function EntryDetailPage() {
           </section>
         </div>
 
-        <aside className="space-y-6 lg:col-span-4">
+        <aside className="space-y-6">
           {/* Enregistrements vocaux */}
           <section className="rounded-xl border border-border bg-card p-6">
               <div className="flex items-center gap-2">

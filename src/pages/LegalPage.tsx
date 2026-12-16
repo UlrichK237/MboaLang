@@ -175,7 +175,7 @@ export function LegalPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <Link
           to="/a-propos"

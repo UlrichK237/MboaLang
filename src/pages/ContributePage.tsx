@@ -306,7 +306,7 @@ export function ContributePage() {
   };
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
           {t.contribute.kicker}

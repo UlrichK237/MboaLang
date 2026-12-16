@@ -25,38 +25,13 @@ interface LayoutShellProps {
   children: React.ReactNode;
 }
 
-const APP_ROUTES = [
-  '/contribuer',
-  '/langues/proposer',
-  '/mes-langues',
-  '/saisie-rapide',
-  '/import',
-  '/moderation',
-  '/admin',
-];
+export const SHELL_MAX_WIDTH = 'max-w-[1920px]';
 
 export const SHELL_PADDING_CLASS = 'px-4 sm:px-6 lg:px-8 xl:px-10';
 
-export function getShellContainerMaxWidthClass(pathname: string): string {
-  if (
-    pathname === '/connexion' ||
-    pathname.startsWith('/connexion/') ||
-    pathname === '/mon-compte'
-  ) {
-    return 'max-w-[1600px]';
-  }
-  if (
-    APP_ROUTES.some(
-      (route) => pathname === route || pathname.startsWith(`${route}/`),
-    )
-  ) {
-    return 'max-w-[1920px]';
-  }
-  return 'max-w-[1760px]';
-}
+export const SHELL_CONTAINER_CLASS = `mx-auto w-full ${SHELL_MAX_WIDTH} ${SHELL_PADDING_CLASS}`;
 
-export const HEADER_CONTAINER_CLASS =
-  'mx-auto w-full max-w-[1760px] px-4 sm:px-6 lg:px-8 xl:px-10';
+export const HEADER_CONTAINER_CLASS = SHELL_CONTAINER_CLASS;
 
 const ROLE_LABELS_FR: Record<GlobalRole, string> = {
   visitor: 'Visiteur',
@@ -206,13 +181,6 @@ export function LayoutShell({
     navigate('/connexion');
   };
 
-  const containerMaxWidth = getShellContainerMaxWidthClass(pathname);
-  const containerClass = cn(
-    'mx-auto w-full',
-    containerMaxWidth,
-    SHELL_PADDING_CLASS,
-  );
-
   const navLinkClass = ({isActive}: {isActive: boolean}) =>
     cn(
       'whitespace-nowrap shrink-0 border-b-2 py-1 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs',
@@ -249,7 +217,7 @@ export function LayoutShell({
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
         <div
           className={cn(
-            HEADER_CONTAINER_CLASS,
+            SHELL_CONTAINER_CLASS,
             'flex h-14 items-center justify-between gap-3 sm:gap-8',
           )}
         >
@@ -731,7 +699,7 @@ export function LayoutShell({
           role="status"
           className="border-b border-border bg-secondary py-2 text-center text-xs font-medium text-secondary-foreground"
         >
-          <div className={containerClass}>
+          <div className={SHELL_CONTAINER_CLASS}>
             <span className="inline-flex items-center gap-2">
               <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               {t.home.offlineBanner}
@@ -743,7 +711,7 @@ export function LayoutShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className={cn(containerClass, 'flex-1 pb-12 pt-8 outline-none')}
+        className={cn(SHELL_CONTAINER_CLASS, 'flex-1 pb-12 pt-8 outline-none')}
       >
         {children}
       </main>
@@ -751,7 +719,7 @@ export function LayoutShell({
       <footer className="border-t border-border bg-background py-6">
         <div
           className={cn(
-            HEADER_CONTAINER_CLASS,
+            SHELL_CONTAINER_CLASS,
             'flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground',
           )}
         >

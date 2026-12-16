@@ -48,7 +48,7 @@ export function ProposeLanguagePage() {
 
   if (authLoading) {
     return (
-      <div className="space-y-6">
+      <div className="w-full space-y-6">
         <div className="h-20 animate-pulse rounded-xl border border-border bg-card" />
         <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
       </div>
@@ -58,7 +58,7 @@ export function ProposeLanguagePage() {
   const canPublish = canPublishLanguage(roleContext);
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="border-b border-border pb-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <Link

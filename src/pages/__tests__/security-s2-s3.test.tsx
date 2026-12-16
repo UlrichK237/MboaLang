@@ -343,7 +343,8 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
     await flushEffects();
 
     const wrapper = container.firstElementChild as HTMLElement | null;
-    expect(wrapper?.className).toContain('max-w-[720px]');
+    expect(wrapper?.className).toContain('w-full');
+    expect(wrapper?.className).not.toContain('mx-auto');
     expect(container.querySelector('.lg\\:grid-cols-2')).toBeNull();
 
     const toc = container.querySelector('[data-testid="legal-toc"]');

@@ -200,9 +200,7 @@ export function AuthPage() {
   };
 
   return (
-    <div
-      className={`mx-auto ${showDevPreviewSwitcher ? 'max-w-[1100px]' : 'max-w-[720px]'} space-y-8`}
-    >
+    <div className="w-full space-y-6">
       <div className="border-b border-border pb-5">
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Se connecter' : 'Sign in'}
@@ -237,9 +235,8 @@ export function AuthPage() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-6">
-          <Card className="w-full max-w-xl">
+      <div className="space-y-6">
+        <Card className="w-full">
             <CardHeader>
               {authTab === 'forgot' ? (
                 <div className="space-y-2">
@@ -501,47 +498,44 @@ export function AuthPage() {
               )}
             </CardContent>
           </Card>
-        </div>
 
         {showDevPreviewSwitcher && (
-          <div className="lg:col-span-6">
-            <Card
-              data-testid="dev-preview-role-switcher"
-              className="w-full max-w-xl"
-            >
-              <CardHeader>
-                <CardTitle className="font-display text-xl">
-                  {isFr
-                    ? 'Sélecteur de rôle en aperçu local (développement)'
-                    : 'Local preview role switcher (development)'}
-                </CardTitle>
-                <CardDescription>
-                  {isFr
-                    ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
-                    : 'Local preview mode active: test role permissions here before going live.'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-2 sm:grid-cols-2">
-                {(
-                  ['visitor', 'contributor', 'moderator', 'admin'] as GlobalRole[]
-                ).map((role) => (
-                  <Button
-                    key={role}
-                    variant={globalRole === role ? 'default' : 'outline'}
-                    onClick={() => {
-                      setPreviewRole(role);
-                      if (role !== 'visitor' && safeRedirect) {
-                        navigate(safeRedirect, {replace: true});
-                      }
-                    }}
-                    className="justify-start"
-                  >
-                    {role}
-                  </Button>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
+          <Card
+            data-testid="dev-preview-role-switcher"
+            className="w-full"
+          >
+            <CardHeader>
+              <CardTitle className="font-display text-xl">
+                {isFr
+                  ? 'Sélecteur de rôle en aperçu local (développement)'
+                  : 'Local preview role switcher (development)'}
+              </CardTitle>
+              <CardDescription>
+                {isFr
+                  ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
+                  : 'Local preview mode active: test role permissions here before going live.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-2 sm:grid-cols-2">
+              {(
+                ['visitor', 'contributor', 'moderator', 'admin'] as GlobalRole[]
+              ).map((role) => (
+                <Button
+                  key={role}
+                  variant={globalRole === role ? 'default' : 'outline'}
+                  onClick={() => {
+                    setPreviewRole(role);
+                    if (role !== 'visitor' && safeRedirect) {
+                      navigate(safeRedirect, {replace: true});
+                    }
+                  }}
+                  className="justify-start"
+                >
+                  {role}
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

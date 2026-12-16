@@ -95,10 +95,10 @@ export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
 
   if (globalRole !== 'admin') {
     return (
-      <div className="mx-auto max-w-xl py-8">
+      <div className="w-full py-8">
         <Card data-testid="typo-test-forbidden">
           <CardHeader>
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
               <CardTitle className="font-display text-xl">
                 Accès réservé aux administrateurs
@@ -124,7 +124,7 @@ export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="w-full space-y-8">
       {/* En-tête de la page de test typographique avec bascule clair/sombre directe */}
       <section className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
         <div className="space-y-2">

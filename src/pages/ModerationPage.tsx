@@ -285,7 +285,7 @@ export function ModerationPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-8">
+    <div className="w-full space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
