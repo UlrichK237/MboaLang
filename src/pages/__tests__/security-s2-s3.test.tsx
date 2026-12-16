@@ -177,7 +177,7 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
       '/connexion?redirect=%2Fmon-compte',
     );
 
-    // 2. Utilisateur connecté voit Session active, responsabilités et Matrice des rôles
+    // 2. Utilisateur connecté voit Session active, responsabilités et "Ce que tu peux faire" (uniquement son rôle)
     await act(async () => {
       root.render(
         <I18nProvider>
@@ -197,7 +197,22 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
     ).not.toBeNull();
     expect(
       container.querySelector('[data-testid="role-matrix-card"]'),
-    ).not.toBeNull();
+    ).toBeNull();
+    const capabilitiesCard = container.querySelector(
+      '[data-testid="role-capabilities-card"]',
+    );
+    expect(capabilitiesCard).not.toBeNull();
+    expect(capabilitiesCard?.textContent).toContain('Ce que tu peux faire');
+    expect(capabilitiesCard?.textContent).toContain('Contributeur');
+    expect(capabilitiesCard?.textContent).not.toContain('Administrateur');
+    expect(capabilitiesCard?.textContent).not.toContain('Modérateur');
+    expect(container.textContent).not.toContain('Matrice des rôles');
+    expect(container.textContent).not.toContain('RLS');
+    expect(
+      container
+        .querySelector('[data-testid="account-diagnostic-toggle"]')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
     expect(container.textContent).toContain('Se déconnecter');
 
     // 3. ResetPasswordPage vérifie que les deux mots de passe correspondent
@@ -311,7 +326,7 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
     expect(container.textContent).not.toContain('stack_secret');
   });
 
-  it('S5 : affiche les mentions légales complètes (responsable, durées, retrait vocal, suppression, stockage local)', async () => {
+  it('S5 & T2 : affiche les mentions légales en une colonne (720 px) avec sommaire cliquable et sections repliables (première ouverte)', async () => {
     vi.stubEnv('VITE_CONTACT_EMAIL', 'contact@mboalang.invalid');
     vi.stubEnv('VITE_LEGAL_CONTROLLER_NAME', 'Association Test [EXEMPLE]');
     vi.stubEnv('VITE_LEGAL_CONTROLLER_ADDRESS', 'Yaoundé, Cameroun');
@@ -327,6 +342,34 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
     });
     await flushEffects();
 
+    const wrapper = container.firstElementChild as HTMLElement | null;
+    expect(wrapper?.className).toContain('max-w-[720px]');
+    expect(container.querySelector('.lg\\:grid-cols-2')).toBeNull();
+
+    const toc = container.querySelector('[data-testid="legal-toc"]');
+    expect(toc).not.toBeNull();
+    const tocLinks = toc?.querySelectorAll('a') ?? [];
+    expect(tocLinks.length).toBe(4);
+
+    // Première section ouverte, suivantes repliées par défaut
+    const toggles = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-testid^="legal-toggle-"]'),
+    );
+    expect(toggles.length).toBe(4);
+    expect(toggles[0]?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggles[1]?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[2]?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[3]?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('#legal-contact-panel')?.hasAttribute('hidden')).toBe(false);
+    expect(container.querySelector('#legal-voice-consent-panel')?.hasAttribute('hidden')).toBe(true);
+
+    // Clic dans le sommaire sur la section 3 l'ouvre automatiquement
+    await act(async () => {
+      (tocLinks[2] as HTMLAnchorElement).click();
+    });
+    expect(toggles[2]?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('#legal-voice-consent-panel')?.hasAttribute('hidden')).toBe(false);
+
     const text = container.textContent ?? '';
     expect(text).toContain('contact@mboalang.invalid');
     expect(text).toContain('Association Test [EXEMPLE]');
@@ -334,7 +377,10 @@ describe('Jalons S2, S3 & S5 · Authentification, accès, 404, ErrorBoundary et 
     expect(text).toContain('30 jours');
     expect(text).toContain('15 jours ouvrés');
     expect(text).toContain('Suppression de compte');
-    expect(text).toContain('IndexedDB');
-    expect(text).toContain('localStorage');
+    expect(text).toContain('date et de la version de l’accord');
+    expect(text).toContain('enregistre localement sur votre appareil');
+    expect(text).not.toContain('IndexedDB');
+    expect(text).not.toContain('localStorage');
+    expect(text).not.toContain('consent_at');
   });
 });

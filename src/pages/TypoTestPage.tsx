@@ -128,9 +128,6 @@ export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
       {/* En-tête de la page de test typographique avec bascule clair/sombre directe */}
       <section className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
         <div className="space-y-2">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground">
-            {t.typo.kicker}
-          </p>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             {t.typo.title}
           </h1>
@@ -206,7 +203,7 @@ export function TypoTestPage({theme, onToggleTheme}: TypoTestPageProps) {
                 <p className="mt-2 text-xs font-medium text-foreground">
                   {item.name}
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                   U+
                   {item.lower
                     .codePointAt(0)

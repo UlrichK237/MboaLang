@@ -57,6 +57,15 @@ function setNativeInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('change', {bubbles: true}));
 }
 
+function setNativeSelectValue(select: HTMLSelectElement, value: string) {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window.HTMLSelectElement.prototype,
+    'value',
+  );
+  descriptor?.set?.call(select, value);
+  select.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
 function findButtonByText(
   rootEl: HTMLElement,
   text: string,
@@ -248,8 +257,8 @@ describe('Jalons P1-P2 · Propositions de langues, Mes langues et validation Adm
         container.querySelector('#lang-country') as HTMLInputElement,
         'Cameroun',
       );
-      setNativeInputValue(
-        container.querySelector('#lang-region') as HTMLInputElement,
+      setNativeSelectValue(
+        container.querySelector('#lang-region') as HTMLSelectElement,
         'Centre',
       );
     });
@@ -316,8 +325,8 @@ describe('Jalons P1-P2 · Propositions de langues, Mes langues et validation Adm
         container.querySelector('#lang-country') as HTMLInputElement,
         'Cameroun',
       );
-      setNativeInputValue(
-        container.querySelector('#lang-region') as HTMLInputElement,
+      setNativeSelectValue(
+        container.querySelector('#lang-region') as HTMLSelectElement,
         'Ouest',
       );
     });

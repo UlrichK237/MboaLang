@@ -230,7 +230,7 @@ describe('Jalon U2 · Saisie rapide (QuickEntryPage)', () => {
     const drawer = container.querySelector('[data-testid="qe-outbox-drawer"]');
     expect(drawer).not.toBeNull();
     expect(drawer?.getAttribute('role')).toBe('dialog');
-    expect(drawer?.textContent).toContain('File d’envoi (Outbox)');
+    expect(drawer?.textContent).toContain('File d’envoi');
     expect(drawer?.textContent).toContain('Exporter mes données');
 
     // Export CSV fonctionne depuis le tiroir

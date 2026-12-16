@@ -20,6 +20,14 @@ export function AboutPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!contactEmail) {
+      console.warn(
+        '[MboaLang] VITE_CONTACT_EMAIL non renseigné : le bouton de contact par e-mail est masqué.',
+      );
+    }
+  }, [contactEmail]);
+
+  useEffect(() => {
     let active = true;
     async function load() {
       try {
@@ -53,7 +61,7 @@ export function AboutPage() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
-          {isFr ? 'À propos de MboaLang' : 'About MboaLang'}
+          {isFr ? 'À propos' : 'About'}
         </p>
         <h1 className="font-display mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           {isFr
@@ -193,14 +201,18 @@ export function AboutPage() {
                 : 'Propose adding a language of Cameroon'}
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              {isFr
-                ? 'Vous souhaitez ouvrir un dictionnaire collaboratif pour votre langue et réunir des locuteurs ou chercheurs ? Écrivez à l’équipe de coordination.'
-                : 'Want to open a collaborative dictionary for your language with local speakers or linguists? Contact the coordination team.'}
+              {contactEmail
+                ? isFr
+                  ? 'Vous souhaitez ouvrir un dictionnaire collaboratif pour votre langue et réunir des locuteurs ou chercheurs ? Écrivez à l’équipe de coordination.'
+                  : 'Want to open a collaborative dictionary for your language with local speakers or linguists? Contact the coordination team.'
+                : isFr
+                  ? 'Vous souhaitez ouvrir un dictionnaire collaboratif pour votre langue et réunir des locuteurs ou chercheurs ? Proposez-la directement depuis votre espace contributeur.'
+                  : 'Want to open a collaborative dictionary for your language with local speakers or linguists? Propose it directly from your contributor account.'}
             </p>
           </div>
 
-          <div className="shrink-0">
-            {contactEmail ? (
+          {contactEmail && (
+            <div className="shrink-0">
               <a href={`mailto:${contactEmail}?subject=${mailtoSubject}`}>
                 <Button size="lg" className="w-full sm:w-auto">
                   <Mail className="h-4 w-4" aria-hidden="true" />
@@ -209,14 +221,8 @@ export function AboutPage() {
                   </span>
                 </Button>
               </a>
-            ) : (
-              <p className="max-w-xs rounded-lg border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
-                {isFr
-                  ? 'Adresse de contact non configurée dans cet environnement (VITE_CONTACT_EMAIL).'
-                  : 'Contact email is not configured in this environment (VITE_CONTACT_EMAIL).'}
-              </p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

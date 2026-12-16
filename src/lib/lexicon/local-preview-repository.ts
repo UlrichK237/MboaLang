@@ -41,7 +41,7 @@ const EXAMPLE_LANGUAGES: Language[] = [
     country: '[EXEMPLE] Pays',
     region: '[EXEMPLE] Région',
     description:
-      '[EXEMPLE] Fiche factice utilisée uniquement tant que Supabase n’est pas configuré. Aucune donnée linguistique réelle n’est stockée ici.',
+      '[EXEMPLE] Fiche factice utilisée uniquement en mode démonstration locale. Aucune donnée linguistique réelle n’est stockée ici.',
     special_chars: ['ɛ', 'ɔ', 'ŋ', 'ɓ', 'ɗ', 'ə', 'ʉ', '́', '̀', '̂', '̌', '̄'],
     search_folding: {},
     license: 'CC BY-SA 4.0',

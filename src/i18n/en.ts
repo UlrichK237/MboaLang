@@ -21,6 +21,7 @@ export const en: Messages = {
     typoTest: 'Typo test',
     about: 'About',
     legal: 'Legal',
+    contact: 'Contact',
     login: 'Sign in',
   },
   actions: {
@@ -51,14 +52,14 @@ export const en: Messages = {
     wordOfDayListen: 'Listen to pronunciation',
     wordOfDayViewEntry: 'View entry',
     modePreviewLabel: 'Local preview active — [EXEMPLE] placeholder data only',
-    modeSupabaseLabel: 'Connected to Supabase',
+    modeSupabaseLabel: 'Online — sync active',
     storageTitle: 'Browser offline storage',
     storagePersisted:
-      'Persistent storage granted. Future offline entries and audio recordings are protected from automatic eviction.',
+      'Durable storage enabled. Future offline entries and voice recordings are protected from automatic removal.',
     storageNotPersisted:
-      'Warning: the browser has not guaranteed persistent storage yet. Install the app or grant persistence to safeguard the outbox queue.',
+      'Warning: the browser has not guaranteed local storage persistence yet. Install the app or allow persistence to protect your offline submissions.',
     storageUnsupported:
-      'This browser does not support navigator.storage.persist(). Export your data regularly in CSV/JSON.',
+      'This browser does not guarantee automatic offline storage persistence. Export your data regularly.',
     offlineBanner: 'Offline — cached view and local queue active.',
     sampleSectionTitle: 'Lexical model preview [EXEMPLE]',
     sampleSectionDesc:
@@ -69,7 +70,7 @@ export const en: Messages = {
     roadmapTitle: 'V1 Workspaces',
     roadmapM1: 'Quick entry · Digitize your notebook offline and export',
     roadmapM2: 'Bulk import · Upload CSV or Excel (.xlsx) batches',
-    roadmapM3: 'Moderation · Review pending contributions and audio clips',
+    roadmapM3: 'Moderation · Review awaiting contributions and audio clips',
   },
   typo: {
     kicker: 'Typographic verification · Charis SIL',
@@ -80,11 +81,11 @@ export const en: Messages = {
       'Strict 3-font policy: Fraunces is reserved for FR/EN headings; all target-language text uses Charis SIL.',
     baseCharsTitle: 'Base characters (lowercase and uppercase)',
     tonesTitle: 'Combining diacritics on vowels and nasals',
-    interactiveTitle: 'Interactive test pad and NFC normalization',
+    interactiveTitle: 'Interactive character test pad',
     interactivePlaceholder: 'Type or tap characters to test rendering...',
     clear: 'Clear',
-    nfcCodepoints: 'Unicode codepoints (NFC)',
-    nfdCodepoints: 'Decomposed codepoints (NFD)',
+    nfcCodepoints: 'Composed character codes',
+    nfdCodepoints: 'Decomposed character codes',
     sizesTitle: 'Readability scale (Charis SIL)',
   },
   iosGuide: {

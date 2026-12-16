@@ -16,6 +16,7 @@ import {useOnlineStatus} from '@/src/hooks/useOnlineStatus';
 import type {ThemeMode} from '@/src/hooks/useTheme';
 import {useI18n} from '@/src/i18n';
 import {canProposeLanguage} from '@/src/lib/lexicon/permissions';
+import type {GlobalRole} from '@/src/lib/lexicon/types';
 import {cn} from '@/src/lib/utils';
 
 interface LayoutShellProps {
@@ -54,6 +55,23 @@ export function getShellContainerMaxWidthClass(pathname: string): string {
   return 'max-w-[1760px]';
 }
 
+export const HEADER_CONTAINER_CLASS =
+  'mx-auto w-full max-w-[1760px] px-4 sm:px-6 lg:px-8 xl:px-10';
+
+const ROLE_LABELS_FR: Record<GlobalRole, string> = {
+  visitor: 'Visiteur',
+  contributor: 'Contributeur',
+  moderator: 'Modérateur',
+  admin: 'Administrateur',
+};
+
+const ROLE_LABELS_EN: Record<GlobalRole, string> = {
+  visitor: 'Visitor',
+  contributor: 'Contributor',
+  moderator: 'Moderator',
+  admin: 'Administrator',
+};
+
 function getUserInitial(displayName: string, email: string | null): string {
   const source = (displayName || email || 'M').trim();
   return (source[0] ?? 'M').toUpperCase();
@@ -64,12 +82,17 @@ export function LayoutShell({
   onToggleTheme,
   children,
 }: LayoutShellProps) {
-  const {t, toggleLocale} = useI18n();
+  const {t, locale, toggleLocale} = useI18n();
   const isOnline = useOnlineStatus();
   const {userId, email, displayName, globalRole, memberships, signOut} =
     useAuth();
   const {pathname} = useLocation();
   const navigate = useNavigate();
+  const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL ?? '').trim();
+  const isAuthRoute =
+    pathname === '/connexion' || pathname.startsWith('/connexion/');
+  const roleDisplay =
+    locale === 'fr' ? ROLE_LABELS_FR[globalRole] : ROLE_LABELS_EN[globalRole];
 
   const [manageOpen, setManageOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -226,7 +249,7 @@ export function LayoutShell({
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
         <div
           className={cn(
-            containerClass,
+            HEADER_CONTAINER_CLASS,
             'flex h-14 items-center justify-between gap-3 sm:gap-8',
           )}
         >
@@ -387,7 +410,7 @@ export function LayoutShell({
                         {displayName}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {globalRole}
+                        {roleDisplay}
                         {email ? ` · ${email}` : ''}
                       </p>
                     </div>
@@ -434,13 +457,13 @@ export function LayoutShell({
                     </div>
                   </div>
                 </div>
-              ) : (
+              ) : !isAuthRoute ? (
                 <Link to="/connexion">
                   <Button variant="default" size="sm" className="whitespace-nowrap">
                     {t.nav.login}
                   </Button>
                 </Link>
-              )}
+              ) : null}
             </div>
 
             {/* Un seul bouton menu sur mobile */}
@@ -618,7 +641,7 @@ export function LayoutShell({
                           {displayName}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {globalRole}
+                          {roleDisplay}
                         </p>
                       </div>
                     </div>
@@ -728,65 +751,35 @@ export function LayoutShell({
       <footer className="border-t border-border bg-background py-6">
         <div
           className={cn(
-            containerClass,
+            HEADER_CONTAINER_CLASS,
             'flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground',
           )}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <BrandLogo variant="mark" size={24} />
             <span aria-hidden="true">·</span>
             <span>{t.footer.notice}</span>
             <span aria-hidden="true">·</span>
             <span>{t.footer.license}</span>
-            {canPropose && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Link
-                  to="/langues/proposer"
-                  className="underline hover:text-foreground"
-                >
-                  {t.nav.proposeLanguage}
-                </Link>
-                <span aria-hidden="true">·</span>
-                <Link
-                  to="/mes-langues"
-                  className="underline hover:text-foreground"
-                >
-                  {t.nav.myLanguages}
-                </Link>
-              </>
-            )}
-            {canBulkImport && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Link to="/import" className="underline hover:text-foreground">
-                  {t.nav.bulkImport}
-                </Link>
-              </>
-            )}
-            {canModerate && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Link
-                  to="/moderation"
-                  className="underline hover:text-foreground"
-                >
-                  {t.nav.moderation}
-                </Link>
-              </>
-            )}
-            {canAccessAdmin && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Link to="/admin" className="underline hover:text-foreground">
-                  {t.nav.admin}
-                </Link>
-              </>
-            )}
+            <span aria-hidden="true">·</span>
+            <Link to="/a-propos" className="underline hover:text-foreground">
+              {t.nav.about}
+            </Link>
             <span aria-hidden="true">·</span>
             <Link to="/legal" className="underline hover:text-foreground">
               {t.nav.legal}
             </Link>
+            {contactEmail && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={`mailto:${contactEmail}`}
+                  className="underline hover:text-foreground"
+                >
+                  {t.nav.contact}
+                </a>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button

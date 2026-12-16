@@ -2,10 +2,18 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+const REQUIRED_PUBLIC_ENV_VARS = [
+  'VITE_CONTACT_EMAIL',
+  'VITE_LEGAL_CONTROLLER_NAME',
+  'VITE_LEGAL_CONTROLLER_ADDRESS',
+] as const;
+
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+
   return {
     plugins: [
       react(),
@@ -60,6 +68,20 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      {
+        name: 'warn-missing-public-env-in-production',
+        apply: 'build',
+        buildStart(): void {
+          const missing = REQUIRED_PUBLIC_ENV_VARS.filter(
+            (key) => !(env[key] ?? process.env[key] ?? '').trim(),
+          );
+          if (missing.length > 0) {
+            console.warn(
+              `[MboaLang build] Variables d’environnement publiques manquantes : ${missing.join(', ')}`,
+            );
+          }
+        },
+      },
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',

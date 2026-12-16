@@ -66,10 +66,7 @@ export function ResetPasswordPage() {
   return (
     <div className="mx-auto max-w-[720px] space-y-8">
       <div className="border-b border-border pb-5">
-        <p className="text-xs font-medium text-muted-foreground">
-          {isFr ? 'Sécurité du compte' : 'Account security'}
-        </p>
-        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Nouveau mot de passe' : 'Set a new password'}
         </h1>
       </div>

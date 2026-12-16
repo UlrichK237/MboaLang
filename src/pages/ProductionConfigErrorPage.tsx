@@ -12,7 +12,7 @@ export function ProductionConfigErrorPage() {
         <div className="mb-6 flex justify-center">
           <BrandLogo variant="full" size={36} />
         </div>
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </div>
         <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">

@@ -440,7 +440,7 @@ export function ContributePage() {
                   placeholder={t.contribute.wordPlaceholder}
                 />
                 {duplicateCandidates.length > 0 && (
-                  <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                  <p className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300">
                     <AlertTriangle
                       className="h-3.5 w-3.5 shrink-0"
                       aria-hidden="true"
@@ -458,13 +458,6 @@ export function ContributePage() {
                 {selectedLanguage && (
                   <SpecialCharBar
                     characters={selectedLanguage.special_chars}
-                    activeFieldLabel={
-                      activeTarget === 'headword'
-                        ? t.lexicon.word
-                        : activeTarget === 'ipa'
-                          ? t.lexicon.ipa
-                          : t.contribute.exampleFieldLabel
-                    }
                     onInsert={handleInsertSpecialChar}
                   />
                 )}

@@ -74,10 +74,7 @@ export function ProposeLanguagePage() {
             </Button>
           </Link>
         </div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink dark:text-gold">
-          Nouvelle langue
-        </p>
-        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           Proposer une langue sur MboaLang
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">

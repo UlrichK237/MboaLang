@@ -16,6 +16,8 @@ import React, {useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {
   formatSpecialCharLabel,
+  getToneAccessibleLabel,
+  isToneCharacter,
   SpecialCharBar,
 } from '@/src/components/SpecialCharBar';
 import {Button} from '@/src/components/ui/button';
@@ -61,6 +63,21 @@ interface FoldingPair {
   to: string;
 }
 
+export const CAMEROON_REGIONS = [
+  'Adamaoua',
+  'Centre',
+  'Est',
+  'Extrême-Nord',
+  'Littoral',
+  'Nord',
+  'Nord-Ouest',
+  'Ouest',
+  'Sud',
+  'Sud-Ouest',
+] as const;
+
+const OTHER_REGION_VALUE = '__other__';
+
 const LICENSE_DETAILS: Record<
   string,
   {label: string; description: string; commercialWarning: boolean}
@@ -104,8 +121,23 @@ export function LanguageWizard({
   // Step 1: Identité
   const [name, setName] = useState(language?.name ?? '');
   const [nativeName, setNativeName] = useState(language?.native_name ?? '');
-  const [country, setCountry] = useState(language?.country ?? '');
-  const [region, setRegion] = useState(language?.region ?? '');
+  const [country, setCountry] = useState(language?.country ?? 'Cameroun');
+  const initialRegionInList = Boolean(
+    language?.region &&
+      (CAMEROON_REGIONS as readonly string[]).includes(language.region),
+  );
+  const [regionChoice, setRegionChoice] = useState<string>(() => {
+    if (!language?.region) return '';
+    return initialRegionInList ? language.region : OTHER_REGION_VALUE;
+  });
+  const [customRegion, setCustomRegion] = useState<string>(() => {
+    if (!language?.region || initialRegionInList) return '';
+    return language.region;
+  });
+  const region =
+    regionChoice === OTHER_REGION_VALUE
+      ? customRegion.trim()
+      : regionChoice.trim();
   const [description, setDescription] = useState(language?.description ?? '');
   const [code, setCode] = useState(language?.code ?? '');
   const [codeEditedManually, setCodeEditedManually] = useState(isEditMode);
@@ -376,62 +408,40 @@ export function LanguageWizard({
     );
   }
 
+  const letterChars = COMMON_AFRICAN_SPECIAL_CHARS.filter(
+    (ch) => !isToneCharacter(ch),
+  );
+  const toneChars = COMMON_AFRICAN_SPECIAL_CHARS.filter((ch) =>
+    isToneCharacter(ch),
+  );
+
   return (
     <Card data-testid="language-wizard">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+          {isEditMode ? (
             <CardTitle className="font-display text-2xl">
-              {isEditMode
-                ? `Modifier « ${language?.name} »`
-                : isProposalOnly
-                  ? 'Proposer une langue'
-                  : 'Ajouter une langue'}
+              Modifier « {language?.name} »
             </CardTitle>
-            <CardDescription>
-              {isEditMode
-                ? 'Mettez à jour les informations, l’alphabet et la licence.'
-                : `Étape ${step} sur 3 — ${
-                    step === 1
-                      ? 'Identité'
-                      : step === 2
-                        ? 'Alphabet et signes tonals'
-                        : isProposalOnly
-                          ? 'Licence et envoi'
-                          : 'Licence et publication'
-                  }`}
-            </CardDescription>
-          </div>
+          ) : (
+            <p
+              data-testid="wizard-step-indicator"
+              className="text-sm font-semibold text-primary"
+            >
+              Étape {step} sur 3 —{' '}
+              {step === 1
+                ? 'Identité'
+                : step === 2
+                  ? 'Alphabet et signes tonals'
+                  : isProposalOnly
+                    ? 'Licence et envoi'
+                    : 'Licence et publication'}
+            </p>
+          )}
           <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Annuler
           </Button>
         </div>
-
-        {!isEditMode && (
-          <div
-            className="mt-3 grid grid-cols-3 gap-2"
-            aria-label="Progression de création"
-          >
-            {[
-              {num: 1 as const, label: '1. Identité'},
-              {num: 2 as const, label: '2. Alphabet'},
-              {num: 3 as const, label: '3. Licence'},
-            ].map((item) => (
-              <div
-                key={item.num}
-                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
-                  step === item.num
-                    ? 'border-primary bg-primary/10 text-foreground'
-                    : step > item.num
-                      ? 'border-border bg-muted/50 text-primary'
-                      : 'border-border bg-background text-muted-foreground'
-                }`}
-              >
-                {item.label}
-              </div>
-            ))}
-          </div>
-        )}
       </CardHeader>
 
       <CardContent className="space-y-6">
@@ -475,16 +485,38 @@ export function LanguageWizard({
                 />
               </div>
 
-              <div>
-                <Label htmlFor="lang-region">Région ou zone *</Label>
-                <Input
+              <div className="space-y-2">
+                <Label htmlFor="lang-region">Région *</Label>
+                <select
                   id="lang-region"
-                  value={region}
-                  onChange={(e) => setRegion(e.target.value)}
-                  placeholder="Ex. Littoral / Centre"
-                  className="mt-1.5 min-h-[44px]"
+                  value={regionChoice}
+                  onChange={(e) => setRegionChoice(e.target.value)}
+                  className="mt-1.5 flex min-h-[44px] w-full rounded-[14px] border-[1.5px] border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
-                />
+                >
+                  <option value="">Choisir une région…</option>
+                  {CAMEROON_REGIONS.map((reg) => (
+                    <option key={reg} value={reg}>
+                      {reg}
+                    </option>
+                  ))}
+                  <option value={OTHER_REGION_VALUE}>Autre région</option>
+                </select>
+                {regionChoice === OTHER_REGION_VALUE && (
+                  <div>
+                    <Label htmlFor="lang-region-custom" className="sr-only">
+                      Précisez la région
+                    </Label>
+                    <Input
+                      id="lang-region-custom"
+                      value={customRegion}
+                      onChange={(e) => setCustomRegion(e.target.value)}
+                      placeholder="Précisez la région ou zone"
+                      className="min-h-[44px]"
+                      required
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -565,7 +597,7 @@ export function LanguageWizard({
 
                       <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-xs text-foreground">
                         <AlertTriangle
-                          className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
                           aria-hidden="true"
                         />
                         <span>
@@ -643,7 +675,7 @@ export function LanguageWizard({
         )}
 
         {(isEditMode || step === 2) && (
-          <section className="space-y-4" aria-label="Alphabet et caractères">
+          <section className="space-y-5" aria-label="Alphabet et caractères">
             <div>
               <h3 className="text-base font-medium text-foreground">
                 Lettres particulières et signes tonals
@@ -653,33 +685,70 @@ export function LanguageWizard({
               </p>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-9">
-              {COMMON_AFRICAN_SPECIAL_CHARS.map((ch) => {
-                const normalized = ch.normalize('NFC');
-                const checked = specialChars.includes(normalized);
-                return (
-                  <button
-                    key={ch}
-                    type="button"
-                    aria-pressed={checked}
-                    aria-label={`Caractère ${formatSpecialCharLabel(ch)}`}
-                    onClick={() => togglePaletteChar(ch)}
-                    className={`font-target flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border text-lg transition-colors cursor-pointer ${
-                      checked
-                        ? 'border-primary bg-primary/15 text-foreground font-semibold'
-                        : 'border-border bg-background text-foreground hover:bg-muted'
-                    }`}
-                  >
-                    <span>{formatSpecialCharLabel(ch)}</span>
-                    {checked && (
-                      <Check
-                        className="h-3.5 w-3.5 text-primary"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">Lettres</p>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-7">
+                {letterChars.map((ch) => {
+                  const normalized = ch.normalize('NFC');
+                  const checked = specialChars.includes(normalized);
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      aria-pressed={checked}
+                      aria-label={`Lettre ${ch}`}
+                      onClick={() => togglePaletteChar(ch)}
+                      className={`font-target flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg text-lg transition-all cursor-pointer ${
+                        checked
+                          ? 'border-2 border-primary bg-primary text-primary-foreground font-semibold shadow-sm ring-2 ring-primary/30'
+                          : 'border border-border bg-background text-foreground hover:bg-muted'
+                      }`}
+                    >
+                      <span>{ch}</span>
+                      {checked && (
+                        <Check
+                          className="h-4 w-4 text-primary-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">Tons</p>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {toneChars.map((ch) => {
+                  const normalized = ch.normalize('NFC');
+                  const checked = specialChars.includes(normalized);
+                  const toneLabel = getToneAccessibleLabel(ch);
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      aria-pressed={checked}
+                      title={toneLabel}
+                      aria-label={`Ton ${toneLabel}`}
+                      onClick={() => togglePaletteChar(ch)}
+                      className={`font-target flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg text-lg transition-all cursor-pointer ${
+                        checked
+                          ? 'border-2 border-primary bg-primary text-primary-foreground font-semibold shadow-sm ring-2 ring-primary/30'
+                          : 'border border-border bg-background text-foreground hover:bg-muted'
+                      }`}
+                    >
+                      <span>{formatSpecialCharLabel(ch)}</span>
+                      {checked && (
+                        <Check
+                          className="h-4 w-4 text-primary-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-end gap-2">
@@ -738,7 +807,6 @@ export function LanguageWizard({
                   </p>
                   <SpecialCharBar
                     characters={specialChars}
-                    activeFieldLabel="Aperçu"
                     onInsert={(ch) =>
                       setPreviewSample((prev) =>
                         (prev + ch).normalize('NFC'),
@@ -809,7 +877,7 @@ export function LanguageWizard({
                 className="flex items-start gap-2.5 rounded-lg bg-amber-500/10 p-3.5 text-xs leading-relaxed text-foreground"
               >
                 <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
                   aria-hidden="true"
                 />
                 <span>

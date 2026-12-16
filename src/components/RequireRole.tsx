@@ -54,7 +54,7 @@ export function RequireRole({
       <div className="py-8">
         <Card data-testid="require-role-forbidden" className="w-full max-w-xl">
           <CardHeader>
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
               <CardTitle className="font-display text-xl">
                 {isFr ? 'Accès réservé' : 'Restricted access'}

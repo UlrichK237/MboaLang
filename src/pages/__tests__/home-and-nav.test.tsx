@@ -306,7 +306,7 @@ describe('Jalon U3 · Accueil public & navigation par rôle', () => {
     });
     expect(diagToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelector('#account-diagnostic-panel')).not.toBeNull();
-    expect(container.textContent).toContain('Stockage hors-ligne du navigateur');
+    expect(container.textContent).toContain('Stockage hors ligne du navigateur');
   });
 
   it('ouvre un tiroir mobile structuré en 3 groupes avec titres et fermeture Échap', async () => {

@@ -356,12 +356,7 @@ export function AdminPage() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            {isFr
-              ? 'Tableau de bord · Gestion du dictionnaire'
-              : 'Dashboard · Dictionary management'}
-          </p>
-          <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             {isFr ? 'Administration & langues' : 'Administration & languages'}
           </h1>
         </div>
@@ -391,7 +386,7 @@ export function AdminPage() {
         >
           <div className="flex items-center gap-2">
             <ShieldAlert
-              className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              className="h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
               aria-hidden="true"
             />
             <span>
@@ -459,7 +454,7 @@ export function AdminPage() {
                 <span className="text-muted-foreground">
                   {isFr ? 'En attente' : 'Pending'}{' '}
                 </span>
-                <strong className="font-semibold text-amber-600 dark:text-amber-400">
+                <strong className="font-semibold text-amber-800 dark:text-amber-300">
                   {stats.pendingEntries}
                 </strong>
               </span>
@@ -679,17 +674,22 @@ export function AdminPage() {
             className="space-y-6"
           >
             {creatingLanguage ? (
-              <LanguageWizard
-                repo={repo}
-                existingLanguages={languages}
-                canPublish={canPublish}
-                onSaved={handleLanguageSaved}
-                onCancel={() => setCreatingLanguage(false)}
-                onOpenCategories={(lang) =>
-                  openLanguageDetail(lang, 'categories')
-                }
-                onOpenMembers={(lang) => openLanguageDetail(lang, 'members')}
-              />
+              <div className="space-y-4">
+                <h2 className="font-display text-2xl font-semibold text-foreground">
+                  Ajouter une langue
+                </h2>
+                <LanguageWizard
+                  repo={repo}
+                  existingLanguages={languages}
+                  canPublish={canPublish}
+                  onSaved={handleLanguageSaved}
+                  onCancel={() => setCreatingLanguage(false)}
+                  onOpenCategories={(lang) =>
+                    openLanguageDetail(lang, 'categories')
+                  }
+                  onOpenMembers={(lang) => openLanguageDetail(lang, 'members')}
+                />
+              </div>
             ) : detailLanguage ? (
               <div className="space-y-4">
                 <button

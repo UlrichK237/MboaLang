@@ -43,6 +43,15 @@ function setNativeInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('change', {bubbles: true}));
 }
 
+function setNativeSelectValue(select: HTMLSelectElement, value: string) {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window.HTMLSelectElement.prototype,
+    'value',
+  );
+  descriptor?.set?.call(select, value);
+  select.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
 function findButtonByText(rootEl: HTMLElement, text: string): HTMLButtonElement | undefined {
   return Array.from(rootEl.querySelectorAll('button')).find((btn) =>
     btn.textContent?.includes(text),
@@ -178,6 +187,13 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
       container.querySelector('[data-testid="language-wizard"]'),
     ).not.toBeNull();
 
+    expect(
+      container.querySelector('[data-testid="wizard-step-indicator"]')?.textContent,
+    ).toContain('Étape 1 sur 3');
+    expect(
+      (container.querySelector('#lang-country') as HTMLInputElement).value,
+    ).toBe('Cameroun');
+
     // Tenter de passer à l'étape 2 avec champs vides -> bloqué
     await act(async () => {
       findButtonByText(container, 'Suivant')?.click();
@@ -195,8 +211,8 @@ describe('Jalons L1-L3 · Administration des langues, catégories et responsable
         container.querySelector('#lang-country') as HTMLInputElement,
         'Cameroun',
       );
-      setNativeInputValue(
-        container.querySelector('#lang-region') as HTMLInputElement,
+      setNativeSelectValue(
+        container.querySelector('#lang-region') as HTMLSelectElement,
         'Littoral',
       );
     });

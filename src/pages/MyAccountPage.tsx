@@ -28,11 +28,100 @@ import type {
   LanguageMemberRole,
 } from '@/src/lib/lexicon/types';
 
-const ROLE_LABELS: Record<GlobalRole, string> = {
-  visitor: 'Visiteur (lecture validée uniquement)',
-  contributor: 'Contributeur (propose en attente)',
-  moderator: 'Modérateur (valide ou rejette)',
-  admin: 'Administrateur (saisie rapide, imports, gestion)',
+const ROLE_NAMES: Record<GlobalRole, {fr: string; en: string}> = {
+  visitor: {fr: 'Visiteur', en: 'Visitor'},
+  contributor: {fr: 'Contributeur', en: 'Contributor'},
+  moderator: {fr: 'Modérateur', en: 'Moderator'},
+  admin: {fr: 'Administrateur', en: 'Administrator'},
+};
+
+const ROLE_CAPABILITIES: Record<
+  GlobalRole,
+  {
+    fr: {summary: string; items: string[]};
+    en: {summary: string; items: string[]};
+  }
+> = {
+  visitor: {
+    fr: {
+      summary:
+        'En tant que Visiteur, tu peux consulter librement le dictionnaire et écouter les prononciations validées.',
+      items: [
+        'Rechercher des mots et des exemples dans les langues publiées.',
+        'Écouter les enregistrements vocaux validés.',
+        'Consulter la présentation du projet et les informations légales.',
+      ],
+    },
+    en: {
+      summary:
+        'As a Visitor, you can freely browse the dictionary and listen to validated pronunciations.',
+      items: [
+        'Search words and examples across published languages.',
+        'Listen to validated voice recordings.',
+        'Read about the project and legal information.',
+      ],
+    },
+  },
+  contributor: {
+    fr: {
+      summary:
+        'En tant que Contributeur, tu enrichis le dictionnaire en proposant des mots, des voix et de nouvelles langues.',
+      items: [
+        'Proposer de nouveaux mots, traductions et exemples (relus avant publication).',
+        'Enregistrer ta voix ou celle d’un proche avec son accord explicite.',
+        'Suggérer l’ajout d’une nouvelle langue depuis la plateforme.',
+      ],
+    },
+    en: {
+      summary:
+        'As a Contributor, you help grow the dictionary by proposing words, voice recordings, and new languages.',
+      items: [
+        'Submit new words, translations, and examples (reviewed before publication).',
+        'Record your voice or a speaker’s voice with explicit consent.',
+        'Propose adding a new language from the platform.',
+      ],
+    },
+  },
+  moderator: {
+    fr: {
+      summary:
+        'En tant que Modérateur, tu relis les propositions de la communauté et accompagnes la qualité des langues.',
+      items: [
+        'Relire, valider ou refuser les mots et enregistrements en attente.',
+        'Utiliser la saisie rapide pour enregistrer plusieurs mots à la suite.',
+        'Proposer des mots, des voix et de nouvelles langues.',
+      ],
+    },
+    en: {
+      summary:
+        'As a Moderator, you review community submissions and support language quality.',
+      items: [
+        'Review, approve, or reject words and recordings awaiting review.',
+        'Use quick entry to capture several words in a row.',
+        'Propose words, voice recordings, and new languages.',
+      ],
+    },
+  },
+  admin: {
+    fr: {
+      summary:
+        'En tant qu’Administrateur, tu gères les langues, les équipes et les imports de vocabulaire.',
+      items: [
+        'Publier et configurer les langues, leurs caractères spéciaux et leurs catégories.',
+        'Importer des listes de mots en masse et attribuer les rôles.',
+        'Relire, valider, refuser et saisir rapidement des entrées.',
+      ],
+    },
+    en: {
+      summary:
+        'As an Administrator, you manage languages, teams, and vocabulary imports.',
+      items: [
+        'Publish and configure languages, special characters, and categories.',
+        'Run bulk word imports and manage member roles.',
+        'Review, approve, reject, and rapidly enter dictionary entries.',
+      ],
+    },
+  },
 };
 
 const MEMBER_ROLE_LABELS: Record<LanguageMemberRole, string> = {
@@ -99,6 +188,13 @@ export function MyAccountPage() {
     return <Navigate to="/connexion?redirect=%2Fmon-compte" replace />;
   }
 
+  const roleName = isFr
+    ? ROLE_NAMES[globalRole].fr
+    : ROLE_NAMES[globalRole].en;
+  const roleCapabilities = isFr
+    ? ROLE_CAPABILITIES[globalRole].fr
+    : ROLE_CAPABILITIES[globalRole].en;
+
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
@@ -112,10 +208,7 @@ export function MyAccountPage() {
   return (
     <div className="mx-auto max-w-[720px] space-y-8">
       <div className="border-b border-border pb-5">
-        <p className="text-xs font-medium text-muted-foreground">
-          {isFr ? 'Compte & Permissions' : 'Account & Permissions'}
-        </p>
-        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Mon compte' : 'My account'}
         </h1>
       </div>
@@ -131,7 +224,7 @@ export function MyAccountPage() {
               {displayName}
             </CardTitle>
             <CardDescription>
-              {ROLE_LABELS[globalRole]}
+              {roleName}
               {email ? ` · ${email}` : ''}
             </CardDescription>
           </CardHeader>
@@ -139,9 +232,9 @@ export function MyAccountPage() {
             <dl className="divide-y divide-border text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2 py-2 first:pt-0">
                 <dt className="text-muted-foreground">
-                  {isFr ? 'Rôle global' : 'Global role'}
+                  {isFr ? 'Rôle' : 'Role'}
                 </dt>
-                <dd className="font-medium text-foreground">{globalRole}</dd>
+                <dd className="font-medium text-foreground">{roleName}</dd>
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                 <dt className="text-muted-foreground">E-mail</dt>
@@ -232,31 +325,22 @@ export function MyAccountPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="role-matrix-card">
+        <Card data-testid="role-capabilities-card">
           <CardHeader>
             <CardTitle className="font-display text-xl">
-              {isFr ? 'Matrice des rôles' : 'Role permissions'}
+              {isFr ? 'Ce que tu peux faire' : 'What you can do'}
             </CardTitle>
             <CardDescription>
-              {isFr
-                ? 'Chaque action vérifie les permissions côté base de données (RLS) et serveur.'
-                : 'Every action is enforced through database RLS and server authorization.'}
+              {isFr ? `Rôle : ${roleName}` : `Role: ${roleName}`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <dl className="divide-y divide-border text-sm">
-              {(
-                ['visitor', 'contributor', 'moderator', 'admin'] as GlobalRole[]
-              ).map((role) => (
-                <div
-                  key={role}
-                  className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <dt className="font-medium text-foreground">{role}</dt>
-                  <dd className="text-muted-foreground">{ROLE_LABELS[role]}</dd>
-                </div>
+          <CardContent className="space-y-3 text-sm leading-relaxed">
+            <p className="text-foreground">{roleCapabilities.summary}</p>
+            <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
+              {roleCapabilities.items.map((item) => (
+                <li key={item}>{item}</li>
               ))}
-            </dl>
+            </ul>
           </CardContent>
         </Card>
 
@@ -313,7 +397,7 @@ export function MyAccountPage() {
               ) : (
                 <div className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
                   <AlertTriangle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
                     aria-hidden="true"
                   />
                   <p>

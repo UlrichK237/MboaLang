@@ -257,7 +257,7 @@ export function LanguageMembersManager({
                     <p className="flex items-center gap-2 font-medium text-foreground">
                       <span>{member.display_name}</span>
                       {isLastSteward && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                           <Shield className="h-3 w-3" aria-hidden="true" />
                           Dernier responsable
                         </span>

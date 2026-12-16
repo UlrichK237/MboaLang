@@ -81,10 +81,28 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     // 3 éléments essentiels présents
     expect(container.querySelector('#contrib-headword')).not.toBeNull();
     expect(container.textContent).toContain('Le mot en ');
-    expect(container.textContent).toContain('Caractères spéciaux de la langue');
+    expect(container.textContent).toContain('Lettres');
+    expect(container.textContent).toContain('Tons');
+    expect(container.textContent).not.toContain('Champ actif');
+    const charKeys = Array.from(
+      container.querySelectorAll('[aria-label="Barre de caractères spéciaux"] button'),
+    );
+    expect(charKeys.length).toBeGreaterThan(0);
+    expect(charKeys[0]?.className).toContain('min-h-[40px]');
+    expect(container.querySelector('button[title="ton haut"]')).not.toBeNull();
     expect(container.querySelector('#contrib-tr-fr')).not.toBeNull();
     expect(container.textContent).toContain('Ce que ça veut dire en français');
     expect(container.textContent).toContain('Dire le mot à voix haute');
+    const micBtn = container.querySelector(
+      '[data-testid="voice-record-circle-btn"]',
+    ) as HTMLButtonElement | null;
+    expect(micBtn).not.toBeNull();
+    expect(micBtn?.className).toContain('rounded-full');
+    expect(micBtn?.className).toContain('min-h-[64px]');
+    const submitBtn = container.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement | null;
+    expect(submitBtn?.className).toContain('w-full');
     expect(container.textContent).toContain(
       'En enregistrant, vous confirmez que la personne qui parle accepte de partager sa voix publiquement dans ce dictionnaire ouvert.',
     );

@@ -261,36 +261,47 @@ export function AudioRecorderPanel({
           )}
         </div>
 
-        <div className="space-y-2.5">
-          {!recording ? (
-            <Button
-              type="button"
-              variant={capturedClip ? 'outline' : 'secondary'}
-              size="lg"
-              onClick={() => void startRecording()}
-              className="min-h-[56px] w-full justify-center gap-2.5 text-base font-semibold"
-            >
-              <Mic className="h-5 w-5" aria-hidden="true" />
-              <span>
-                {capturedClip
+        <div className="space-y-3">
+          <div className="flex flex-col items-center justify-center gap-2 py-2 text-center">
+            {!recording ? (
+              <button
+                type="button"
+                data-testid="voice-record-circle-btn"
+                aria-label={
+                  capturedClip
+                    ? t.contribute.voiceRetryButton
+                    : t.contribute.voiceButton
+                }
+                onClick={() => void startRecording()}
+                className={`flex h-16 w-16 min-h-[64px] min-w-[64px] items-center justify-center rounded-full shadow-sm transition-transform active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                  capturedClip
+                    ? 'border-2 border-primary bg-background text-primary hover:bg-muted'
+                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                }`}
+              >
+                <Mic className="h-7 w-7" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="voice-stop-circle-btn"
+                aria-label={t.contribute.voiceStopButton}
+                onClick={stopRecording}
+                className="flex h-16 w-16 min-h-[64px] min-w-[64px] items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-sm transition-transform active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <Square className="h-6 w-6" aria-hidden="true" />
+              </button>
+            )}
+            <span className="text-sm font-semibold text-foreground">
+              {recording
+                ? t.contribute.voiceStopButton
+                : capturedClip
                   ? t.contribute.voiceRetryButton
                   : t.contribute.voiceButton}
-              </span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="destructive"
-              size="lg"
-              onClick={stopRecording}
-              className="min-h-[56px] w-full justify-center gap-2.5 text-base font-semibold"
-            >
-              <Square className="h-5 w-5" aria-hidden="true" />
-              <span>{t.contribute.voiceStopButton}</span>
-            </Button>
-          )}
+            </span>
+          </div>
 
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
             {t.contribute.voiceConsentSummary}
           </p>
 
@@ -359,7 +370,7 @@ export function AudioRecorderPanel({
             </label>
 
             {!speakerConsent && (
-              <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
                 {t.contribute.voiceConsentReminder}
               </p>
             )}
@@ -383,7 +394,7 @@ export function AudioRecorderPanel({
             Prononciation audio (optionnel)
           </p>
           <p className="text-xs text-muted-foreground">
-            Opus/WebM ou MP4 · 30 s max · 1 Mo max
+            Audio compressé · 30 s max · 1 Mo max
           </p>
         </div>
         <div
@@ -503,7 +514,7 @@ export function AudioRecorderPanel({
           </label>
 
           {!speakerConsent && (
-            <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+            <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
               Cochez le consentement du locuteur pour joindre cet audio à
               l’entrée.
             </p>

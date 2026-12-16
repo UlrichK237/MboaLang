@@ -107,10 +107,7 @@ export function MyLanguagesPage() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink dark:text-gold">
-            Espace contributeur
-          </p>
-          <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Mes langues
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -207,9 +204,22 @@ export function MyLanguagesPage() {
               isCreatorOrSteward ||
               isLanguageStaff(roleContext, lang.id, ['moderator', 'steward']);
 
+            const primaryAction: 'edit' | 'categories' | null =
+              lang.status === 'active'
+                ? canManageCategories
+                  ? 'categories'
+                  : isCreatorOrSteward
+                    ? 'edit'
+                    : null
+                : isCreatorOrSteward
+                  ? 'edit'
+                  : canManageCategories
+                    ? 'categories'
+                    : null;
+
             return (
               <Card key={lang.id} data-testid={`my-language-card-${lang.id}`}>
-                <CardContent className="space-y-4 p-5">
+                <CardContent className="space-y-4 p-5 pt-6 sm:p-6 sm:pt-7">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -241,7 +251,9 @@ export function MyLanguagesPage() {
                       {isCreatorOrSteward && (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant={
+                            primaryAction === 'edit' ? 'default' : 'outline'
+                          }
                           size="sm"
                           className="min-h-[44px]"
                           onClick={() =>
@@ -255,7 +267,11 @@ export function MyLanguagesPage() {
                       {canManageCategories && (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant={
+                            primaryAction === 'categories'
+                              ? 'default'
+                              : 'outline'
+                          }
                           size="sm"
                           className="min-h-[44px]"
                           onClick={() =>
@@ -287,7 +303,11 @@ export function MyLanguagesPage() {
                         <Link
                           to={`/dictionnaire?lang=${encodeURIComponent(lang.id)}`}
                         >
-                          <Button size="sm" className="min-h-[44px]">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[44px]"
+                          >
                             <span>Ouvrir le dictionnaire</span>
                             <ArrowRight
                               className="h-3.5 w-3.5"

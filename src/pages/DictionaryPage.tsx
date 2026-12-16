@@ -209,9 +209,7 @@ export function DictionaryPage() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
-          {isFr
-            ? 'Dictionnaire public · Recherche bidirectionnelle'
-            : 'Public dictionary · Bidirectional search'}
+          {isFr ? 'Dictionnaire' : 'Dictionary'}
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Explorer le lexique' : 'Explore the lexicon'}
@@ -219,7 +217,7 @@ export function DictionaryPage() {
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {isFr
             ? 'Recherchez un mot dans la langue cible ou sa traduction française/anglaise. Les correspondances exactes apparaissent toujours en premier.'
-            : 'Search by target headword or French/English translation. Exact NFC matches always rank first.'}
+            : 'Search by target headword or French/English translation. Exact matches always rank first.'}
         </p>
       </div>
 
@@ -340,7 +338,6 @@ export function DictionaryPage() {
         {showSpecialChars && selectedLanguage && (
           <SpecialCharBar
             characters={selectedLanguage.special_chars}
-            activeFieldLabel={isFr ? 'Recherche' : 'Search'}
             onInsert={handleInsertSpecialChar}
           />
         )}

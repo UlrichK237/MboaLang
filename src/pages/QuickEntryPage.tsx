@@ -179,6 +179,21 @@ export function QuickEntryPage() {
     });
   }, []);
 
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const detect = () => {
+      const coarse =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches;
+      const touchPoints =
+        typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+      setIsTouchDevice(Boolean(coarse || touchPoints));
+    };
+    detect();
+  }, []);
+
   const [activeField, setActiveField] = useState<ActiveTargetField>({
     kind: 'headword',
   });
@@ -328,17 +343,6 @@ export function QuickEntryPage() {
       selectedLanguage?.search_folding ?? {},
     );
   }, [draft.headword, existingEntries, selectedLanguage]);
-
-  const activeFieldLabel = useMemo(() => {
-    if (activeField.kind === 'headword') return 'Mot';
-    if (activeField.kind === 'ipa') {
-      return 'Prononciation (alphabet phonétique)';
-    }
-    if (activeField.kind === 'form') {
-      return `Forme liée ${activeField.index + 1}`;
-    }
-    return `Exemple (sens ${activeField.index + 1})`;
-  }, [activeField]);
 
   const applyFieldValue = useCallback(
     (field: ActiveTargetField, nextValue: string) => {
@@ -556,10 +560,7 @@ export function QuickEntryPage() {
     return (
       <div className="mx-auto max-w-[720px] space-y-8">
         <section className="border-b border-border pb-5">
-          <p className="text-xs font-medium text-muted-foreground">
-            Poste de numérisation · Saisie rapide
-          </p>
-          <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Saisie rapide du cahier
           </h1>
         </section>
@@ -571,7 +572,7 @@ export function QuickEntryPage() {
             </CardTitle>
             <CardDescription>
               La numérisation directe du cahier est réservée aux administrateurs,
-              stewards ou modérateurs de langue. Les contributeurs peuvent
+              responsables ou modérateurs de langue. Les contributeurs peuvent
               soumettre des mots via le formulaire communautaire.
             </CardDescription>
           </CardHeader>
@@ -595,13 +596,14 @@ export function QuickEntryPage() {
       {/* En-tête compact + compteur 1 ligne + tiroir Outbox/Export */}
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            Poste de numérisation · Ctrl+Entrée pour enregistrer et passer au
-            suivant
-          </p>
-          <h1 className="font-display mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Saisie rapide du cahier
           </h1>
+          {!isTouchDevice && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ctrl+Entrée pour enregistrer et passer au suivant
+            </p>
+          )}
           <p
             data-testid="qe-session-counters"
             className="mt-2 text-xs text-muted-foreground tabular-nums"
@@ -640,7 +642,6 @@ export function QuickEntryPage() {
       {/* Barre de caractères spéciaux pilotée par la langue */}
       <SpecialCharBar
         characters={selectedLanguage?.special_chars ?? []}
-        activeFieldLabel={activeFieldLabel}
         onInsert={handleInsertSpecialChar}
       />
 
@@ -1307,7 +1308,11 @@ export function QuickEntryPage() {
             <div className="pt-2">
               <Button type="submit" size="lg" className="w-full sm:w-auto">
                 <Send className="h-4 w-4" aria-hidden="true" />
-                <span>Enregistrer et suivant (Ctrl+Entrée)</span>
+                <span>
+                  {isTouchDevice
+                    ? 'Enregistrer et suivant'
+                    : 'Enregistrer et suivant (Ctrl+Entrée)'}
+                </span>
               </Button>
             </div>
           </CardContent>
@@ -1333,7 +1338,7 @@ export function QuickEntryPage() {
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h2 className="font-display text-xl font-semibold text-foreground">
-                  File d’envoi (Outbox)
+                  File d’envoi
                 </h2>
                 <button
                   ref={outboxCloseRef}
@@ -1447,8 +1452,7 @@ export function QuickEntryPage() {
                   Exporter mes données
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Récupérez votre corpus en CSV (UTF-8 BOM) ou JSON à tout
-                  moment.
+                  Récupérez vos mots en fichier tableur ou JSON à tout moment.
                 </p>
                 <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
                   <input
@@ -1486,7 +1490,7 @@ export function QuickEntryPage() {
                 >
                   <div className="flex items-start gap-2">
                     <AlertTriangle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
                       aria-hidden="true"
                     />
                     <p className="text-foreground">

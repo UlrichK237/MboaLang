@@ -1,13 +1,22 @@
 import {normalizeNFC} from '@/src/lib/lexicon/unicode';
 
-const COMBINING_MARKS = new Set([
-  '\u0301',
-  '\u0300',
-  '\u0302',
-  '\u030C',
-  '\u0304',
-  '\u0303',
-]);
+const TONE_NAMES: Record<string, string> = {
+  '\u0301': 'ton haut',
+  '\u0300': 'ton bas',
+  '\u0302': 'ton descendant',
+  '\u030C': 'ton montant',
+  '\u0304': 'ton moyen',
+  '\u0303': 'ton nasal',
+};
+
+export function getToneAccessibleLabel(ch: string): string {
+  const nfd = ch.normalize('NFD');
+  return TONE_NAMES[ch] ?? TONE_NAMES[nfd] ?? 'signe tonal';
+}
+
+export function isToneCharacter(ch: string): boolean {
+  return ch in TONE_NAMES || /^\p{Mn}+$/u.test(ch);
+}
 
 export function insertCharacterAtCursor(
   currentValue: string,
@@ -26,59 +35,75 @@ export function insertCharacterAtCursor(
 }
 
 export function formatSpecialCharLabel(ch: string): string {
-  if (COMBINING_MARKS.has(ch)) {
-    return `◌${ch}`;
+  if (isToneCharacter(ch)) {
+    return normalizeNFC(`a${ch}`);
   }
   return ch;
 }
 
 interface SpecialCharBarProps {
   characters: string[];
-  activeFieldLabel?: string;
   onInsert: (char: string) => void;
 }
 
-export function SpecialCharBar({
-  characters,
-  activeFieldLabel,
-  onInsert,
-}: SpecialCharBarProps) {
+export function SpecialCharBar({characters, onInsert}: SpecialCharBarProps) {
   if (characters.length === 0) {
     return null;
   }
 
+  const letters = characters.filter((ch) => !isToneCharacter(ch));
+  const tones = characters.filter((ch) => isToneCharacter(ch));
+
   return (
     <div
-      className="rounded-xl border border-border bg-card p-3"
+      className="space-y-2.5 rounded-xl border border-border bg-card p-3"
       role="region"
       aria-label="Barre de caractères spéciaux"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Caractères spéciaux de la langue</span>
-        {activeFieldLabel && (
-          <span>
-            Champ actif :{' '}
-            <strong className="font-medium text-foreground">
-              {normalizeNFC(activeFieldLabel)}
-            </strong>
-          </span>
-        )}
-      </div>
+      {letters.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Lettres</p>
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
+            {letters.map((ch, idx) => (
+              <button
+                key={`letter-${ch}-${idx}`}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onInsert(ch)}
+                title={`Lettre ${ch}`}
+                aria-label={`Insérer ${ch}`}
+                className="font-target flex h-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-lg text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-      <div className="flex flex-wrap gap-1.5">
-        {characters.map((ch, idx) => (
-          <button
-            key={`${ch}-${idx}`}
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onInsert(ch)}
-            aria-label={`Insérer ${formatSpecialCharLabel(ch)}`}
-            className="font-target min-h-[44px] min-w-[44px] rounded-lg border border-border bg-background px-2.5 text-lg text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
-          >
-            {formatSpecialCharLabel(ch)}
-          </button>
-        ))}
-      </div>
+      {tones.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Tons</p>
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
+            {tones.map((ch, idx) => {
+              const toneLabel = getToneAccessibleLabel(ch);
+              return (
+                <button
+                  key={`tone-${ch}-${idx}`}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onInsert(ch)}
+                  title={toneLabel}
+                  aria-label={`Insérer ${toneLabel}`}
+                  className="font-target flex h-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-lg text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
+                >
+                  {formatSpecialCharLabel(ch)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

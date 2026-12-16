@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component<
         >
           <Card className="w-full max-w-lg">
             <CardHeader>
-              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                 <CardTitle className="font-display text-2xl">
                   Une erreur inattendue est survenue

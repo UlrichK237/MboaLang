@@ -204,10 +204,7 @@ export function AuthPage() {
       className={`mx-auto ${showDevPreviewSwitcher ? 'max-w-[1100px]' : 'max-w-[720px]'} space-y-8`}
     >
       <div className="border-b border-border pb-5">
-        <p className="text-xs font-medium text-muted-foreground">
-          {isFr ? 'Compte MboaLang' : 'MboaLang Account'}
-        </p>
-        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr ? 'Se connecter' : 'Sign in'}
         </h1>
       </div>
@@ -423,11 +420,13 @@ export function AuthPage() {
                           )}
                         </button>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {isFr
-                          ? '8 caractères minimum.'
-                          : 'Minimum 8 characters.'}
-                      </p>
+                      {authTab === 'signup' && (
+                        <p className="text-xs text-muted-foreground">
+                          {isFr
+                            ? '8 caractères minimum.'
+                            : 'Minimum 8 characters.'}
+                        </p>
+                      )}
                       {errors.password && (
                         <p className="text-xs text-destructive">
                           {errors.password.message}
@@ -518,8 +517,8 @@ export function AuthPage() {
                 </CardTitle>
                 <CardDescription>
                   {isFr
-                    ? 'Les variables Supabase ne sont pas configurées en local. Testez ici les permissions avant de connecter votre projet Supabase.'
-                    : 'Supabase variables are not configured locally. Test role permissions before connecting Supabase.'}
+                    ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
+                    : 'Local preview mode active: test role permissions here before going live.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-2 sm:grid-cols-2">

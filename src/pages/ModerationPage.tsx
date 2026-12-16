@@ -289,9 +289,7 @@ export function ModerationPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
-            {isFr
-              ? 'Équipe linguistique · Modération'
-              : 'Language staff · Moderation'}
+            {isFr ? 'Modération' : 'Moderation'}
           </p>
           <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             {isFr
@@ -301,7 +299,7 @@ export function ModerationPage() {
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {isFr
               ? 'Relisez les contributions en attente, écoutez les enregistrements privés avant publication et consignez chaque décision.'
-              : 'Review pending submissions, listen to private audio clips before publication, and log every moderation decision.'}
+              : 'Review awaiting submissions, listen to private audio clips before publication, and log every moderation decision.'}
           </p>
         </div>
 
@@ -339,7 +337,7 @@ export function ModerationPage() {
         >
           <div className="flex items-center gap-2">
             <ShieldAlert
-              className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              className="h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
               aria-hidden="true"
             />
             <span>
@@ -439,7 +437,7 @@ export function ModerationPage() {
                 <CardContent className="py-6 text-sm text-muted-foreground">
                   {isFr
                     ? 'Aucune entrée en attente pour cette langue.'
-                    : 'No pending entries for this language.'}
+                    : 'No entries awaiting review for this language.'}
                 </CardContent>
               </Card>
             ) : (
@@ -573,7 +571,7 @@ export function ModerationPage() {
                 <CardContent className="py-6 text-sm text-muted-foreground">
                   {isFr
                     ? 'Aucun enregistrement audio en attente.'
-                    : 'No pending audio recordings.'}
+                    : 'No audio recordings awaiting review.'}
                 </CardContent>
               </Card>
             ) : (

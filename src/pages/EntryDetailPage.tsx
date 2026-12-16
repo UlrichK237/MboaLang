@@ -389,7 +389,7 @@ export function EntryDetailPage() {
                               ? 'Locuteur enregistré'
                               : 'Recorded speaker'}
                           {rec.status === 'pending' &&
-                            (isFr ? ' · en attente' : ' · pending')}
+                            (isFr ? ' · en attente' : ' · awaiting review')}
                         </span>
                         <span className="tabular-nums">
                           {formatDurationMs(rec.duration_ms)} ·{' '}

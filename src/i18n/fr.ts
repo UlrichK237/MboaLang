@@ -19,6 +19,7 @@ export const fr = {
     typoTest: 'Test typo',
     about: 'À propos',
     legal: 'Mentions légales',
+    contact: 'Contact',
     login: 'Se connecter',
   },
   actions: {
@@ -49,14 +50,14 @@ export const fr = {
     wordOfDayListen: 'Écouter la prononciation',
     wordOfDayViewEntry: 'Voir la fiche',
     modePreviewLabel: 'Aperçu local actif — données marquées [EXEMPLE] uniquement',
-    modeSupabaseLabel: 'Connecté à Supabase',
-    storageTitle: 'Stockage hors-ligne du navigateur',
+    modeSupabaseLabel: 'En ligne — synchronisation active',
+    storageTitle: 'Stockage hors ligne du navigateur',
     storagePersisted:
-      'Stockage persistant accordé. Vos futures saisies et audios hors-ligne sont protégés contre l’effacement automatique.',
+      'Enregistrement durable activé. Vos futures saisies et voix hors ligne sont protégées contre l’effacement automatique.',
     storageNotPersisted:
-      'Attention : le navigateur n’a pas encore garanti la persistance du stockage local. Installez l’application ou autorisez la persistance pour protéger la file d’envoi (outbox).',
+      'Attention : le navigateur n’a pas encore garanti la conservation des données locales. Installez l’application ou autorisez la conservation pour protéger vos envois hors ligne.',
     storageUnsupported:
-      'Ce navigateur ne prend pas en charge navigator.storage.persist(). Exportez régulièrement vos données en CSV/JSON.',
+      'Ce navigateur ne garantit pas la conservation automatique des données hors ligne. Exportez régulièrement vos données.',
     offlineBanner: 'Hors connexion — mode lecture et mise en file locale actif.',
     sampleSectionTitle: 'Aperçu du modèle lexical [EXEMPLE]',
     sampleSectionDesc:
@@ -78,11 +79,11 @@ export const fr = {
       'Politique stricte (3 polices max) : Fraunces est réservée aux titres FR/EN ; tout texte en langue cible utilise Charis SIL.',
     baseCharsTitle: 'Caractères de base (minuscules et majuscules)',
     tonesTitle: 'Diacritiques combinants sur voyelles et nasales',
-    interactiveTitle: 'Banc d’essai interactif et normalisation NFC',
+    interactiveTitle: 'Banc d’essai interactif des caractères',
     interactivePlaceholder: 'Tapez ou insérez des caractères pour tester le rendu...',
     clear: 'Effacer',
-    nfcCodepoints: 'Points de code Unicode (NFC)',
-    nfdCodepoints: 'Points de code décomposés (NFD)',
+    nfcCodepoints: 'Codes des caractères assemblés',
+    nfdCodepoints: 'Codes des caractères séparés',
     sizesTitle: 'Échelle de lisibilité (Charis SIL)',
   },
   iosGuide: {

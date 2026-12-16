@@ -190,7 +190,7 @@ export function BulkImportPage() {
       if (supabaseReady) {
         const token = await getAccessToken();
         if (!token) {
-          throw new Error('Connexion requise pour simuler sur Supabase.');
+          throw new Error('Connexion requise pour lancer la simulation.');
         }
         const res = await fetch('/api/import', {
           method: 'POST',
@@ -417,9 +417,7 @@ export function BulkImportPage() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div className="border-b border-border pb-6">
         <p className="text-xs font-medium text-muted-foreground">
-          {isFr
-            ? 'Outils d’administration · Import structuré'
-            : 'Administration tools · Bulk import'}
+          {isFr ? 'Administration' : 'Administration'}
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           {isFr
@@ -428,8 +426,8 @@ export function BulkImportPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {isFr
-            ? 'Importez vos lexiques numérisés avec normalisation Unicode NFC automatique, simulation à blanc et journal d’erreurs ligne par ligne.'
-            : 'Import digitized lexicons with automatic NFC normalization, dry-run simulation, and line-by-line error reporting.'}
+            ? 'Importez vos listes de mots avec vérification automatique, simulation préalable et suivi ligne par ligne.'
+            : 'Import your word lists with automatic checks, simulation preview, and line-by-line error reporting.'}
         </p>
       </div>
 
@@ -440,13 +438,13 @@ export function BulkImportPage() {
         >
           <div className="flex items-start gap-2.5">
             <ShieldAlert
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300"
               aria-hidden="true"
             />
             <div>
               <p className="font-medium text-foreground">
                 {isFr
-                  ? 'Rôle Administrateur ou Responsable (steward) requis'
+                  ? 'Rôle Administrateur ou Responsable requis'
                   : 'Admin or Language Steward role required'}
               </p>
               <p className="mt-1 text-muted-foreground">
@@ -478,8 +476,8 @@ export function BulkImportPage() {
           </CardTitle>
           <CardDescription>
             {isFr
-              ? 'Téléchargez le modèle UTF-8 (compatible Excel avec caractères spéciaux ɛ, ɔ, ŋ) ou chargez directement votre fichier .csv / .xlsx.'
-              : 'Download the UTF-8 template (Excel-ready for special glyphs) or upload your .csv / .xlsx spreadsheet directly.'}
+              ? 'Téléchargez le modèle prêt pour Excel (compatible avec les lettres spéciales ɛ, ɔ, ŋ) ou chargez directement votre fichier .csv / .xlsx.'
+              : 'Download the Excel-ready template (supports special letters ɛ, ɔ, ŋ) or upload your .csv / .xlsx spreadsheet directly.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -524,14 +522,10 @@ export function BulkImportPage() {
                 className="min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="pending">
-                  {isFr
-                    ? 'En attente de validation (pending)'
-                    : 'Pending review (pending)'}
+                  {isFr ? 'En attente de validation' : 'Awaiting review'}
                 </option>
                 <option value="validated">
-                  {isFr
-                    ? 'Publié directement (validated)'
-                    : 'Published directly (validated)'}
+                  {isFr ? 'Publié' : 'Published'}
                 </option>
               </select>
             </div>
@@ -540,14 +534,12 @@ export function BulkImportPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/35 p-4">
             <div className="space-y-1">
               <p className="text-sm font-medium text-foreground">
-                {isFr
-                  ? 'Modèle de feuille CSV (encodage UTF-8 BOM)'
-                  : 'CSV template (UTF-8 BOM)'}
+                {isFr ? 'Modèle de feuille CSV' : 'CSV template'}
               </p>
               <p className="text-xs text-muted-foreground">
                 {isFr
-                  ? 'Contient une ligne [EXEMPLE] à remplacer par vos données réelles avant import sur Supabase.'
-                  : 'Includes an [EXEMPLE] row to replace with real linguistic data before Supabase import.'}
+                  ? 'Contient une ligne d’exemple à remplacer par vos données réelles avant l’import.'
+                  : 'Includes an example row to replace with real linguistic data before importing.'}
               </p>
             </div>
             <Button
@@ -738,7 +730,7 @@ export function BulkImportPage() {
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  {isFr ? 'Simuler à blanc (Dry-run)' : 'Run dry-run simulation'}
+                  {isFr ? 'Simuler l’import' : 'Preview import'}
                 </span>
               </Button>
 
