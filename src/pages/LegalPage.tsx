@@ -1,6 +1,7 @@
 import {ArrowLeft, ChevronDown} from 'lucide-react';
 import {type ReactNode, useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
+import {ReadingLayout} from '@/src/components/layout';
 import {Card, CardContent, CardHeader, CardTitle} from '@/src/components/ui/card';
 import {useI18n} from '@/src/i18n';
 
@@ -195,9 +196,8 @@ export function LegalPage() {
       </div>
 
       <nav
-        data-testid="legal-toc"
-        aria-label={isFr ? 'Sommaire' : 'Table of contents'}
-        className="rounded-xl border border-border bg-card p-4"
+        aria-label={isFr ? 'Sommaire mobile' : 'Mobile table of contents'}
+        className="rounded-xl border border-border bg-card p-4 xl:hidden"
       >
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {isFr ? 'Sommaire' : 'Contents'}
@@ -217,43 +217,70 @@ export function LegalPage() {
         </ol>
       </nav>
 
-      <div className="space-y-4">
-        {sections.map((sec, idx) => {
-          const isOpen = Boolean(openSections[sec.id]);
-          const panelId = `${sec.id}-panel`;
-          return (
-            <Card key={sec.id} id={sec.id}>
-              <CardHeader className="pb-3">
-                <button
-                  type="button"
-                  data-testid={`legal-toggle-${sec.id}`}
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                  onClick={() => toggleSection(sec.id)}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <CardTitle className="font-display text-lg sm:text-xl">
+      <ReadingLayout
+        toc={
+          <nav
+            data-testid="legal-toc"
+            aria-label={isFr ? 'Sommaire' : 'Table of contents'}
+            className="rounded-xl border border-border bg-card p-5"
+          >
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {isFr ? 'Sommaire' : 'Contents'}
+            </p>
+            <ol className="space-y-2 text-sm">
+              {sections.map((sec, idx) => (
+                <li key={sec.id}>
+                  <a
+                    href={`#${sec.id}`}
+                    onClick={() => openSection(sec.id)}
+                    className="inline-flex min-h-[32px] items-center text-primary underline-offset-4 hover:underline"
+                  >
                     {idx + 1}. {sec.title}
-                  </CardTitle>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </CardHeader>
-              <CardContent
-                id={panelId}
-                hidden={!isOpen}
-                className="space-y-3 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
-              >
-                {sec.content}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        }
+      >
+        <div className="space-y-4">
+          {sections.map((sec, idx) => {
+            const isOpen = Boolean(openSections[sec.id]);
+            const panelId = `${sec.id}-panel`;
+            return (
+              <Card key={sec.id} id={sec.id}>
+                <CardHeader className="pb-3">
+                  <button
+                    type="button"
+                    data-testid={`legal-toggle-${sec.id}`}
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => toggleSection(sec.id)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <CardTitle className="font-display text-lg sm:text-xl">
+                      {idx + 1}. {sec.title}
+                    </CardTitle>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </CardHeader>
+                <CardContent
+                  id={panelId}
+                  hidden={!isOpen}
+                  className="space-y-3 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground"
+                >
+                  {sec.content}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </ReadingLayout>
     </div>
   );
 }

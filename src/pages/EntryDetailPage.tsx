@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
+import {ReadingLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {useAuth} from '@/src/hooks/useAuth';
 import {useI18n} from '@/src/i18n';
@@ -200,7 +201,98 @@ export function EntryDetailPage() {
         </Button>
       </div>
 
-      <div className="space-y-6">
+      <ReadingLayout
+        hideAsideBelowXl={false}
+        asideClassName="space-y-6"
+        aside={
+          <div className="space-y-6">
+            {/* Enregistrements vocaux */}
+            <section className="rounded-xl border border-border bg-card p-6">
+              <div className="flex items-center gap-2">
+                <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2 className="font-display text-xl font-semibold">
+                  {isFr ? 'Prononciation audio' : 'Audio pronunciation'}
+                </h2>
+              </div>
+
+              {visibleAudios.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {isFr
+                    ? 'Aucun enregistrement audio validé pour cette entrée.'
+                    : 'No validated audio recording for this entry yet.'}
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-border">
+                  {visibleAudios.map((rec) => {
+                    const src = audioUrls[rec.id];
+                    return (
+                      <div
+                        key={rec.id}
+                        className="py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span>
+                            {rec.speaker_name
+                              ? `${isFr ? 'Locuteur' : 'Speaker'} : ${rec.speaker_name}`
+                              : isFr
+                                ? 'Locuteur enregistré'
+                                : 'Recorded speaker'}
+                            {rec.status === 'pending' &&
+                              (isFr ? ' · en attente' : ' · awaiting review')}
+                          </span>
+                          <span className="tabular-nums">
+                            {formatDurationMs(rec.duration_ms)} ·{' '}
+                            {formatBytesKB(rec.file_size_bytes)}
+                          </span>
+                        </div>
+
+                        {src ? (
+                          <audio
+                            controls
+                            preload="none"
+                            src={src}
+                            className="mt-3 w-full"
+                          >
+                            {isFr
+                              ? 'Votre navigateur ne prend pas en charge la lecture audio.'
+                              : 'Your browser does not support audio playback.'}
+                          </audio>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            {isFr
+                              ? 'Flux audio indisponible dans ce contexte.'
+                              : 'Audio stream unavailable in this context.'}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {isFr
+                            ? `Consentement du locuteur confirmé (${rec.consent_version}).`
+                            : `Speaker consent confirmed (${rec.consent_version}).`}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <footer className="rounded-xl border border-border bg-card p-5 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">
+                {isFr ? 'Licence de la fiche' : 'Entry license'}
+              </p>
+              <p className="mt-1">{language?.license ?? 'CC BY-SA 4.0'}</p>
+              <div className="mt-3 border-t border-border pt-3">
+                <Link to="/legal" className="underline hover:text-foreground">
+                  {isFr
+                    ? 'Mentions légales et consentement vocal'
+                    : 'Legal & voice consent'}
+                </Link>
+              </div>
+            </footer>
+          </div>
+        }
+      >
         <div className="space-y-6">
           {/* En-tête lexicale */}
           <header className="rounded-xl border border-border bg-card p-6">
@@ -355,94 +447,7 @@ export function EntryDetailPage() {
             </div>
           </section>
         </div>
-
-        <aside className="space-y-6">
-          {/* Enregistrements vocaux */}
-          <section className="rounded-xl border border-border bg-card p-6">
-              <div className="flex items-center gap-2">
-                <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h2 className="font-display text-xl font-semibold">
-                  {isFr ? 'Prononciation audio' : 'Audio pronunciation'}
-                </h2>
-              </div>
-
-              {visibleAudios.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {isFr
-                    ? 'Aucun enregistrement audio validé pour cette entrée.'
-                    : 'No validated audio recording for this entry yet.'}
-                </p>
-              ) : (
-                <div className="mt-4 divide-y divide-border">
-                  {visibleAudios.map((rec) => {
-                    const src = audioUrls[rec.id];
-                    return (
-                      <div
-                        key={rec.id}
-                        className="py-3 first:pt-0 last:pb-0"
-                      >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span>
-                          {rec.speaker_name
-                            ? `${isFr ? 'Locuteur' : 'Speaker'} : ${rec.speaker_name}`
-                            : isFr
-                              ? 'Locuteur enregistré'
-                              : 'Recorded speaker'}
-                          {rec.status === 'pending' &&
-                            (isFr ? ' · en attente' : ' · awaiting review')}
-                        </span>
-                        <span className="tabular-nums">
-                          {formatDurationMs(rec.duration_ms)} ·{' '}
-                          {formatBytesKB(rec.file_size_bytes)}
-                        </span>
-                      </div>
-
-                      {src ? (
-                        <audio
-                          controls
-                          preload="none"
-                          src={src}
-                          className="mt-3 w-full"
-                        >
-                          {isFr
-                            ? 'Votre navigateur ne prend pas en charge la lecture audio.'
-                            : 'Your browser does not support audio playback.'}
-                        </audio>
-                      ) : (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {isFr
-                            ? 'Flux audio indisponible dans ce contexte.'
-                            : 'Audio stream unavailable in this context.'}
-                        </p>
-                      )}
-
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {isFr
-                          ? `Consentement du locuteur confirmé (${rec.consent_version}).`
-                          : `Speaker consent confirmed (${rec.consent_version}).`}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <footer className="rounded-xl border border-border bg-card p-5 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">
-              {isFr ? 'Licence de la fiche' : 'Entry license'}
-            </p>
-            <p className="mt-1">{language?.license ?? 'CC BY-SA 4.0'}</p>
-            <div className="mt-3 border-t border-border pt-3">
-              <Link to="/legal" className="underline hover:text-foreground">
-                {isFr
-                  ? 'Mentions légales et consentement vocal'
-                  : 'Legal & voice consent'}
-              </Link>
-            </div>
-          </footer>
-        </aside>
-      </div>
+      </ReadingLayout>
     </article>
   );
 }

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link, Navigate} from 'react-router-dom';
+import {GridLayout} from '@/src/components/layout';
 import {CategoryManager} from '@/src/components/admin/CategoryManager';
 import {LanguageMembersManager} from '@/src/components/admin/LanguageMembersManager';
 import {LanguageWizard} from '@/src/components/admin/LanguageWizard';
@@ -194,7 +195,7 @@ export function MyLanguagesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4">
+        <GridLayout>
           {myLanguages.map((lang) => {
             const badge = PROPOSAL_STATUS_BADGES[lang.status];
             const isCreatorOrSteward =
@@ -331,7 +332,7 @@ export function MyLanguagesPage() {
               </Card>
             );
           })}
-        </div>
+        </GridLayout>
       )}
     </div>
   );

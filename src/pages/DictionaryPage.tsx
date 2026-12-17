@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
+import {GridLayout} from '@/src/components/layout';
 import {
   insertCharacterAtCursor,
   SpecialCharBar,
@@ -477,7 +478,7 @@ export function DictionaryPage() {
           )}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <GridLayout>
           {results.map((entry) => {
             const validatedAudioCount = entry.audio_recordings.filter(
               (a) => a.status === 'validated',
@@ -556,7 +557,7 @@ export function DictionaryPage() {
               </Link>
             );
           })}
-        </div>
+        </GridLayout>
       )}
     </div>
   );

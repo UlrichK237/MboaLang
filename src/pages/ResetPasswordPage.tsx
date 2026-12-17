@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {useForm} from 'react-hook-form';
 import {Link} from 'react-router-dom';
 import {z} from 'zod';
+import {FormLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -71,7 +72,53 @@ export function ResetPasswordPage() {
         </h1>
       </div>
 
-      <Card className="w-full">
+      <FormLayout
+        mainMaxWidth="xl"
+        aside={
+          <Card className="bg-muted/25">
+            <CardHeader>
+              <CardTitle className="font-display text-lg">
+                {isFr
+                  ? 'Choisir un mot de passe sûr'
+                  : 'Choosing a strong password'}
+              </CardTitle>
+              <CardDescription>
+                {isFr
+                  ? 'Quelques repères pour protéger votre compte.'
+                  : 'Simple tips to keep your account safe.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  {isFr
+                    ? 'Utilisez au moins 8 caractères.'
+                    : 'Use at least 8 characters.'}
+                </li>
+                <li>
+                  {isFr
+                    ? 'Privilégiez une phrase secrète simple à retenir pour vous.'
+                    : 'Pick a passphrase that is easy for you to remember.'}
+                </li>
+                <li>
+                  {isFr
+                    ? 'Évitez de réutiliser le même mot de passe sur d’autres sites.'
+                    : 'Avoid reusing a password from another site.'}
+                </li>
+              </ul>
+              <div className="border-t border-border pt-3">
+                <Link
+                  to="/connexion"
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {isFr ? 'Retour à la connexion' : 'Back to sign in'}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        }
+      >
+        <Card className="w-full">
             <CardHeader>
               <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -195,6 +242,7 @@ export function ResetPasswordPage() {
               )}
             </CardContent>
           </Card>
+      </FormLayout>
     </div>
   );
 }

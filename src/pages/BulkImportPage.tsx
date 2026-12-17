@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import React, {useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
+import {FormLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -466,7 +467,57 @@ export function BulkImportPage() {
         </div>
       )}
 
-      {/* Étape 1 : Langue, modèle et fichier */}
+      <FormLayout
+        mainMaxWidth="2xl"
+        aside={
+          <Card className="bg-muted/25">
+            <CardHeader>
+              <CardTitle className="font-display text-lg">
+                {isFr ? 'Préparer son fichier' : 'Preparing your file'}
+              </CardTitle>
+              <CardDescription>
+                {isFr
+                  ? 'Bonnes pratiques avant import.'
+                  : 'Checklist before importing.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+              <p>
+                {isFr
+                  ? 'Chaque ligne doit contenir au minimum le mot dans la langue et sa traduction en français.'
+                  : 'Each row must include at least the word in the language and its French translation.'}
+              </p>
+              <p>
+                {isFr
+                  ? 'Lancez toujours une simulation à blanc pour repérer les lignes incomplètes ou les doublons potentiels avant d’enregistrer.'
+                  : 'Always run a dry-run preview first to spot incomplete rows or potential duplicates before saving.'}
+              </p>
+              <div className="space-y-2 border-t border-border pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={handleDownloadTemplate}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {isFr ? 'Télécharger le modèle CSV' : 'Download CSV template'}
+                  </span>
+                </Button>
+                <Link
+                  to="/moderation"
+                  className="block text-xs font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {isFr ? 'Ouvrir la modération' : 'Open moderation queue'}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        }
+      >
+        <div className="space-y-6">
+          {/* Étape 1 : Langue, modèle et fichier */}
       <Card>
         <CardHeader>
           <CardTitle className="font-display text-xl">
@@ -911,6 +962,8 @@ export function BulkImportPage() {
           </CardContent>
         </Card>
       )}
+        </div>
+      </FormLayout>
     </div>
   );
 }

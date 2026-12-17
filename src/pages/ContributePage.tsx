@@ -2,6 +2,7 @@ import {AlertTriangle, CheckCircle2, ChevronDown, PlusCircle, Send} from 'lucide
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
+import {FormLayout} from '@/src/components/layout';
 import {
   insertCharacterAtCursor,
   SpecialCharBar,
@@ -337,7 +338,33 @@ export function ContributePage() {
         </div>
       )}
 
-      {submittedState !== null ? (
+      <FormLayout
+        mainMaxWidth="xl"
+        aside={
+          <Card className="bg-muted/25">
+            <CardContent className="space-y-4 p-6">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                {t.contribute.guideTitle}
+              </h2>
+              <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+                <p>{t.contribute.guideStep1}</p>
+                <p>{t.contribute.guideStep2}</p>
+                <p>{t.contribute.guideStep3}</p>
+              </div>
+              <div className="border-t border-border pt-4">
+                <Link
+                  to="/dictionnaire"
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {t.contribute.browseDictionary}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        }
+      >
+        <div className="space-y-6">
+          {submittedState !== null ? (
         <Card className="w-full border-primary/30">
           <CardContent className="space-y-5 p-6 sm:p-8">
             <div className="flex items-start gap-3">
@@ -645,42 +672,44 @@ export function ContributePage() {
             </form>
       )}
 
-      <div className="border-t border-border pt-6">
-        <button
-          type="button"
-          aria-expanded={showGuide}
-          aria-controls="contribute-guide-panel"
-          onClick={() => setShowGuide((prev) => !prev)}
-          className="flex min-h-[44px] w-full items-center justify-between text-left text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-        >
-          <span>{t.contribute.guideTitle}</span>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 transition-transform ${
-              showGuide ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
-        </button>
+          <div className="border-t border-border pt-6 lg:hidden">
+            <button
+              type="button"
+              aria-expanded={showGuide}
+              aria-controls="contribute-guide-panel"
+              onClick={() => setShowGuide((prev) => !prev)}
+              className="flex min-h-[44px] w-full items-center justify-between text-left text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <span>{t.contribute.guideTitle}</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform ${
+                  showGuide ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
 
-        {showGuide && (
-          <div
-            id="contribute-guide-panel"
-            className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted-foreground"
-          >
-            <p>{t.contribute.guideStep1}</p>
-            <p>{t.contribute.guideStep2}</p>
-            <p>{t.contribute.guideStep3}</p>
-            <div className="pt-2">
-              <Link
-                to="/dictionnaire"
-                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            {showGuide && (
+              <div
+                id="contribute-guide-panel"
+                className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted-foreground"
               >
-                {t.contribute.browseDictionary}
-              </Link>
-            </div>
+                <p>{t.contribute.guideStep1}</p>
+                <p>{t.contribute.guideStep2}</p>
+                <p>{t.contribute.guideStep3}</p>
+                <div className="pt-2">
+                  <Link
+                    to="/dictionnaire"
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t.contribute.browseDictionary}
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </FormLayout>
     </div>
   );
 }

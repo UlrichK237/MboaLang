@@ -1,6 +1,7 @@
 import {ArrowLeft} from 'lucide-react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link, Navigate, useNavigate} from 'react-router-dom';
+import {FormLayout} from '@/src/components/layout';
 import {CategoryManager} from '@/src/components/admin/CategoryManager';
 import {LanguageMembersManager} from '@/src/components/admin/LanguageMembersManager';
 import {LanguageWizard} from '@/src/components/admin/LanguageWizard';
@@ -94,62 +95,106 @@ export function ProposeLanguagePage() {
         </div>
       )}
 
-      <LanguageWizard
-        key={wizardKey}
-        repo={repo}
-        existingLanguages={existingLanguages}
-        canPublish={canPublish}
-        onSaved={(saved) => {
-          setExistingLanguages((prev) => {
-            const exists = prev.some((l) => l.id === saved.id);
-            const next = exists
-              ? prev.map((l) => (l.id === saved.id ? saved : l))
-              : [...prev, saved];
-            return next.sort((a, b) => a.name.localeCompare(b.name));
-          });
-          void refreshMemberships(saved.id);
-        }}
-        onCancel={() => {
-          if (tool.type !== 'none') {
-            setTool({type: 'none'});
-          }
-          if (wizardKey > 0) {
-            setWizardKey((k) => k + 1);
-            return;
-          }
-          navigate('/mes-langues');
-        }}
-        onOpenCategories={(lang) => setTool({type: 'categories', language: lang})}
-        onOpenMembers={(lang) => setTool({type: 'members', language: lang})}
-      />
+      <FormLayout
+        mainMaxWidth="xl"
+        aside={
+          <Card className="bg-muted/25">
+            <CardContent className="space-y-4 p-6 text-sm">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                Comment ça fonctionne
+              </h2>
+              <ol className="list-decimal space-y-2 pl-5 text-muted-foreground">
+                <li>
+                  <strong className="font-medium text-foreground">
+                    Informations générales :
+                  </strong>{' '}
+                  nom français, nom dans la langue et région.
+                </li>
+                <li>
+                  <strong className="font-medium text-foreground">
+                    Alphabet et tons :
+                  </strong>{' '}
+                  sélectionnez les lettres spéciales pour la barre de saisie.
+                </li>
+                <li>
+                  <strong className="font-medium text-foreground">
+                    Licence ouverte :
+                  </strong>{' '}
+                  partage sous licence libre et relecture par un administrateur.
+                </li>
+              </ol>
+              {!canPublish && (
+                <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+                  Chaque membre peut avoir jusqu&apos;à 3 langues en attente de
+                  validation en même temps. Une fois ta langue publiée par un
+                  administrateur, elle apparaîtra directement sur la page
+                  d&apos;accueil.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        }
+      >
+        <div className="space-y-6">
+          <LanguageWizard
+            key={wizardKey}
+            repo={repo}
+            existingLanguages={existingLanguages}
+            canPublish={canPublish}
+            onSaved={(saved) => {
+              setExistingLanguages((prev) => {
+                const exists = prev.some((l) => l.id === saved.id);
+                const next = exists
+                  ? prev.map((l) => (l.id === saved.id ? saved : l))
+                  : [...prev, saved];
+                return next.sort((a, b) => a.name.localeCompare(b.name));
+              });
+              void refreshMemberships(saved.id);
+            }}
+            onCancel={() => {
+              if (tool.type !== 'none') {
+                setTool({type: 'none'});
+              }
+              if (wizardKey > 0) {
+                setWizardKey((k) => k + 1);
+                return;
+              }
+              navigate('/mes-langues');
+            }}
+            onOpenCategories={(lang) => setTool({type: 'categories', language: lang})}
+            onOpenMembers={(lang) => setTool({type: 'members', language: lang})}
+          />
 
-      {tool.type === 'categories' && (
-        <CategoryManager
-          key={tool.language.id}
-          repo={repo}
-          language={tool.language}
-          onClose={() => setTool({type: 'none'})}
-        />
-      )}
+          {tool.type === 'categories' && (
+            <CategoryManager
+              key={tool.language.id}
+              repo={repo}
+              language={tool.language}
+              onClose={() => setTool({type: 'none'})}
+            />
+          )}
 
-      {tool.type === 'members' && (
-        <LanguageMembersManager
-          key={tool.language.id}
-          repo={repo}
-          language={tool.language}
-          onClose={() => setTool({type: 'none'})}
-        />
-      )}
+          {tool.type === 'members' && (
+            <LanguageMembersManager
+              key={tool.language.id}
+              repo={repo}
+              language={tool.language}
+              onClose={() => setTool({type: 'none'})}
+            />
+          )}
 
-      {!canPublish && (
-        <Card className="bg-muted/30">
-          <CardContent className="p-4 text-xs leading-relaxed text-muted-foreground">
-            Chaque membre peut avoir jusqu&apos;à 3 langues en attente de
-            validation en même temps. Une fois ta langue publiée par un
-            administrateur, elle apparaîtra directement sur la page d&apos;accueil.
-          </CardContent>
-        </Card>
-      )}
+          {!canPublish && (
+            <Card className="bg-muted/30 lg:hidden">
+              <CardContent className="p-4 text-xs leading-relaxed text-muted-foreground">
+                Chaque membre peut avoir jusqu&apos;à 3 langues en attente de
+                validation en même temps. Une fois ta langue publiée par un
+                administrateur, elle apparaîtra directement sur la page
+                d&apos;accueil.
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </FormLayout>
     </div>
   );
 }

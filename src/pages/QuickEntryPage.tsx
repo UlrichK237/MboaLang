@@ -13,6 +13,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
+import {FormLayout} from '@/src/components/layout';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {
   SpecialCharBar,
@@ -639,15 +640,104 @@ export function QuickEntryPage() {
         </Button>
       </section>
 
-      {/* Barre de caractères spéciaux pilotée par la langue */}
-      <SpecialCharBar
-        characters={selectedLanguage?.special_chars ?? []}
-        onInsert={handleInsertSpecialChar}
-      />
+      <FormLayout
+        mainMaxWidth="2xl"
+        aside={
+          <div className="space-y-4">
+            <Card className="bg-muted/25">
+              <CardHeader className="pb-3">
+                <CardTitle className="font-display text-lg">
+                  Repères de session
+                </CardTitle>
+                <CardDescription>
+                  {selectedLanguage
+                    ? `${selectedLanguage.name} (${selectedLanguage.native_name})`
+                    : 'Sélectionnez une langue'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-muted-foreground">Mots saisis</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {sessionCount}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-card p-3">
+                    <p className="text-muted-foreground">Corpus actif</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {existingEntries.length}
+                    </p>
+                  </div>
+                </div>
 
-      {/* Formulaire centré unique */}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-      <form
+                <div className="space-y-2 border-t border-border pt-3 text-xs">
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Confirmés serveur</span>
+                    <span className="font-semibold tabular-nums text-primary">
+                      {outbox.syncedCount}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>En attente d’envoi</span>
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {outboxWaitingCount}
+                    </span>
+                  </div>
+                </div>
+
+                {outbox.items.length > 0 && (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Derniers mots saisis
+                    </p>
+                    <ul className="divide-y divide-border text-xs">
+                      {outbox.items.slice(0, 5).map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 py-1.5"
+                        >
+                          <span className="font-target truncate font-semibold text-foreground">
+                            {item.payload.headword}
+                          </span>
+                          <span className="shrink-0 text-muted-foreground">
+                            {item.status === 'synced'
+                              ? 'envoyé'
+                              : item.status === 'error'
+                                ? 'erreur'
+                                : 'en attente'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full min-h-[40px]"
+                  onClick={() => setOutboxDrawerOpen(true)}
+                >
+                  <Inbox className="h-4 w-4" aria-hidden="true" />
+                  <span>Gérer la file et exporter</span>
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        }
+      >
+        <div className="space-y-6">
+          {/* Barre de caractères spéciaux pilotée par la langue */}
+          <SpecialCharBar
+            characters={selectedLanguage?.special_chars ?? []}
+            onInsert={handleInsertSpecialChar}
+          />
+
+          {/* Formulaire unique */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <form
         onKeyDown={handleKeyDown}
         onSubmit={(e) => void handleSaveAndNext(e)}
         className="space-y-6"
@@ -1318,6 +1408,8 @@ export function QuickEntryPage() {
           </CardContent>
         </Card>
       </form>
+        </div>
+      </FormLayout>
 
       {/* Tiroir File d’envoi & Export CSV/JSON */}
       {outboxDrawerOpen && (

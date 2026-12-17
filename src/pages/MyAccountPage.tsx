@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {Link, Navigate, useNavigate} from 'react-router-dom';
+import {FormLayout} from '@/src/components/layout';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -213,7 +214,52 @@ export function MyAccountPage() {
         </h1>
       </div>
 
-      <div className="space-y-6">
+      <FormLayout
+        mainMaxWidth="xl"
+        aside={
+          <Card className="bg-muted/25">
+            <CardHeader>
+              <CardTitle className="font-display text-lg">
+                {isFr ? 'Raccourcis utiles' : 'Quick links'}
+              </CardTitle>
+              <CardDescription>
+                {isFr
+                  ? `${roleName} · ${memberships.length} langue${memberships.length > 1 ? 's' : ''} rattachée${memberships.length > 1 ? 's' : ''}`
+                  : `${roleName} · ${memberships.length} assigned language${memberships.length > 1 ? 's' : ''}`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              <Link
+                to="/dictionnaire"
+                className="block rounded-lg border border-border bg-card px-3.5 py-2.5 font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {isFr ? 'Explorer le dictionnaire' : 'Explore the dictionary'}
+              </Link>
+              <Link
+                to="/contribuer"
+                className="block rounded-lg border border-border bg-card px-3.5 py-2.5 font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {isFr ? 'Proposer un mot' : 'Contribute a word'}
+              </Link>
+              <Link
+                to="/langues/proposer"
+                className="block rounded-lg border border-border bg-card px-3.5 py-2.5 font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {isFr ? 'Proposer une langue' : 'Propose a language'}
+              </Link>
+              <Link
+                to="/legal"
+                className="block pt-2 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                {isFr
+                  ? 'Mentions légales et confidentialité'
+                  : 'Legal notice and privacy'}
+              </Link>
+            </CardContent>
+          </Card>
+        }
+      >
+        <div className="space-y-6">
         <Card data-testid="active-session-card">
           <CardHeader>
             <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -423,7 +469,8 @@ export function MyAccountPage() {
             </CardContent>
           )}
         </Card>
-      </div>
+        </div>
+      </FormLayout>
     </div>
   );
 }

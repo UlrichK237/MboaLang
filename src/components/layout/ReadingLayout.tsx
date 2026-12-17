@@ -5,6 +5,7 @@ interface ReadingLayoutProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   toc?: React.ReactNode;
   aside?: React.ReactNode;
+  hideAsideBelowXl?: boolean;
   mainClassName?: string;
   asideClassName?: string;
 }
@@ -13,6 +14,7 @@ export function ReadingLayout({
   children,
   toc,
   aside,
+  hideAsideBelowXl = true,
   className,
   mainClassName,
   asideClassName,
@@ -39,7 +41,9 @@ export function ReadingLayout({
         <aside
           data-testid="reading-layout-aside"
           className={cn(
-            'hidden xl:sticky xl:top-20 xl:block xl:w-72 xl:shrink-0',
+            hideAsideBelowXl
+              ? 'hidden xl:sticky xl:top-20 xl:block xl:w-72 xl:shrink-0'
+              : 'w-full xl:sticky xl:top-20 xl:w-80 xl:shrink-0',
             asideClassName,
           )}
         >

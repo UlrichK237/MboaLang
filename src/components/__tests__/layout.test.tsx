@@ -2,7 +2,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import React, {act} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {
   HEADER_CONTAINER_CLASS,
@@ -262,3 +262,166 @@ describe('Jalon L1 · Conteneur unique 1920px et gabarits alignés à gauche', (
     expect(gridLayout?.className).toContain('2xl:grid-cols-4');
   });
 });
+
+describe('Jalon L2 · Affectation des gabarits aux pages existantes', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    window.localStorage.clear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  async function renderRoute(
+    route: string,
+    role: GlobalRole,
+    element: React.ReactNode,
+  ) {
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider key={`l2-auth-${route}`}>
+            <MemoryRouter key={`l2-router-${route}`} initialEntries={[route]}>
+              <RoleHarness role={role}>
+                <LayoutShell theme="light" onToggleTheme={() => undefined}>
+                  {element}
+                </LayoutShell>
+              </RoleHarness>
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+  }
+
+  it('affecte FormLayout + aside utile aux pages de formulaire', async () => {
+    await renderRoute('/contribuer', 'contributor', <ContributePage />);
+    expect(
+      container.querySelector('[data-testid="form-layout-main"]')?.className,
+    ).toContain('max-w-xl');
+    expect(
+      container.querySelector('[data-testid="form-layout-aside"]')?.textContent,
+    ).toContain('Comment ça marche ?');
+
+    await renderRoute('/saisie-rapide', 'admin', <QuickEntryPage />);
+    expect(
+      container.querySelector('[data-testid="form-layout-main"]')?.className,
+    ).toContain('max-w-2xl');
+    expect(
+      container.querySelector('[data-testid="form-layout-aside"]')?.textContent,
+    ).toContain('Repères de session');
+
+    await renderRoute('/langues/proposer', 'contributor', <ProposeLanguagePage />);
+    expect(
+      container.querySelector('[data-testid="form-layout-main"]')?.className,
+    ).toContain('max-w-xl');
+    expect(
+      container.querySelector('[data-testid="form-layout-aside"]')?.textContent,
+    ).toContain('Comment ça fonctionne');
+
+    await renderRoute('/mon-compte', 'contributor', <MyAccountPage />);
+    expect(
+      container.querySelector('[data-testid="form-layout-main"]')?.className,
+    ).toContain('max-w-xl');
+    expect(
+      container.querySelector('[data-testid="form-layout-aside"]')?.textContent,
+    ).toContain('Raccourcis utiles');
+
+    await renderRoute('/import', 'admin', <BulkImportPage />);
+    expect(
+      container.querySelector('[data-testid="form-layout-main"]')?.className,
+    ).toContain('max-w-2xl');
+    expect(
+      container.querySelector('[data-testid="form-layout-aside"]')?.textContent,
+    ).toContain('Préparer son fichier');
+  });
+
+  it('affecte ReadingLayout aux pages éditoriales et fiches de lecture', async () => {
+    await renderRoute('/legal', 'visitor', <LegalPage />);
+    expect(
+      container.querySelector('[data-testid="reading-layout-main"]')?.className,
+    ).toContain('max-w-3xl');
+    expect(container.querySelector('[data-testid="legal-toc"]')).not.toBeNull();
+
+    await renderRoute('/a-propos', 'visitor', <AboutPage />);
+    expect(
+      container.querySelector('[data-testid="reading-layout-main"]')?.className,
+    ).toContain('max-w-3xl');
+    expect(
+      container.querySelector('[data-testid="reading-layout-aside"]')?.textContent,
+    ).toContain('Sur cette page');
+    expect(container.querySelector('[data-testid="grid-layout"]')).not.toBeNull();
+
+    await renderRoute(
+      '/entry/entry-exemple-1',
+      'visitor',
+      <Routes>
+        <Route path="/entry/:id" element={<EntryDetailPage />} />
+      </Routes>,
+    );
+    expect(
+      container.querySelector('[data-testid="reading-layout-main"]')?.className,
+    ).toContain('max-w-3xl');
+    expect(
+      container.querySelector('[data-testid="reading-layout-aside"]')?.className,
+    ).not.toContain('hidden');
+  });
+
+  it('affecte SplitLayout à Admin (onglet Langues) et Modération, et GridLayout aux listes de cartes', async () => {
+    await renderRoute('/admin?onglet=langues', 'admin', <AdminPage />);
+    expect(container.querySelector('[data-testid="split-layout"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="split-layout-list"]')?.className,
+    ).toContain('xl:w-[26rem]');
+
+    await renderRoute('/moderation', 'moderator', <ModerationPage />);
+    expect(container.querySelector('[data-testid="split-layout"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="split-layout-list"]')?.className,
+    ).toContain('xl:w-[24rem]');
+
+    await renderRoute('/', 'visitor', <HomePage />);
+    expect(container.querySelector('[data-testid="grid-layout"]')).not.toBeNull();
+
+    await renderRoute('/dictionnaire', 'visitor', <DictionaryPage />);
+    expect(container.querySelector('[data-testid="grid-layout"]')).not.toBeNull();
+
+    await renderRoute('/mes-langues', 'moderator', <MyLanguagesPage />);
+    expect(container.querySelector('[data-testid="grid-layout"]')).not.toBeNull();
+  });
+
+  it('Jalon L3 : affecte FormLayout + aside utile à AuthPage et ResetPasswordPage sans centrage étroit', async () => {
+    await renderRoute('/connexion', 'visitor', <AuthPage />);
+    const authMain = container.querySelector('[data-testid="form-layout-main"]');
+    const authAside = container.querySelector('[data-testid="form-layout-aside"]');
+    expect(authMain?.className).toContain('max-w-xl');
+    expect(authMain?.className).not.toContain('mx-auto');
+    expect(authAside?.textContent).toContain('Pourquoi créer un compte ?');
+    expect(
+      authAside?.querySelector('[data-testid="dev-preview-role-switcher"]'),
+    ).not.toBeNull();
+
+    await renderRoute(
+      '/connexion/nouveau-mot-de-passe',
+      'visitor',
+      <ResetPasswordPage />,
+    );
+    const resetMain = container.querySelector('[data-testid="form-layout-main"]');
+    const resetAside = container.querySelector('[data-testid="form-layout-aside"]');
+    expect(resetMain?.className).toContain('max-w-xl');
+    expect(resetMain?.className).not.toContain('mx-auto');
+    expect(resetAside?.textContent).toContain('Choisir un mot de passe sûr');
+  });
+});
+

@@ -19,6 +19,7 @@ import {Link, useSearchParams} from 'react-router-dom';
 import {CategoryManager} from '@/src/components/admin/CategoryManager';
 import {LanguageMembersManager} from '@/src/components/admin/LanguageMembersManager';
 import {LanguageWizard} from '@/src/components/admin/LanguageWizard';
+import {ReadingLayout, SplitLayout} from '@/src/components/layout';
 import {formatSpecialCharLabel} from '@/src/components/SpecialCharBar';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -531,10 +532,11 @@ export function AdminPage() {
             role="tabpanel"
             aria-labelledby="admin-tab-valider"
           >
-            <Card
-              data-testid="admin-pending-languages"
-              className="border-gold/40 bg-card"
-            >
+            <ReadingLayout>
+              <Card
+                data-testid="admin-pending-languages"
+                className="border-gold/40 bg-card"
+              >
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Clock
@@ -662,10 +664,11 @@ export function AdminPage() {
                 )}
               </CardContent>
             </Card>
+            </ReadingLayout>
           </div>
         )}
 
-        {/* Onglet 2 : Langues (liste -> fiche détaillée avec sous-sections repliables) */}
+        {/* Onglet 2 : Langues (SplitLayout : liste à gauche + détail ou assistant à droite dès xl) */}
         {activeTab === 'langues' && (
           <div
             id="admin-tabpanel-langues"
@@ -673,303 +676,379 @@ export function AdminPage() {
             aria-labelledby="admin-tab-langues"
             className="space-y-6"
           >
-            {creatingLanguage ? (
-              <div className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-foreground">
-                  Ajouter une langue
-                </h2>
-                <LanguageWizard
-                  repo={repo}
-                  existingLanguages={languages}
-                  canPublish={canPublish}
-                  onSaved={handleLanguageSaved}
-                  onCancel={() => setCreatingLanguage(false)}
-                  onOpenCategories={(lang) =>
-                    openLanguageDetail(lang, 'categories')
-                  }
-                  onOpenMembers={(lang) => openLanguageDetail(lang, 'members')}
-                />
-              </div>
-            ) : detailLanguage ? (
-              <div className="space-y-4">
-                <button
-                  type="button"
-                  onClick={() => setDetailLanguageId(null)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {isFr ? 'Toutes les langues' : 'Back to all languages'}
-                  </span>
-                </button>
-
-                <Card data-testid={`admin-language-detail-${detailLanguage.id}`}>
+            <SplitLayout
+              listWidth="26rem"
+              listClassName={
+                detailLanguage || creatingLanguage
+                  ? 'hidden xl:block'
+                  : undefined
+              }
+              detailClassName={
+                !detailLanguage && !creatingLanguage
+                  ? 'hidden xl:block'
+                  : undefined
+              }
+              list={
+                <Card>
                   <CardHeader>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <CardTitle className="font-display text-2xl">
-                          {detailLanguage.name}
-                          {detailLanguage.native_name &&
-                            detailLanguage.native_name !==
-                              detailLanguage.name && (
-                              <span className="font-target ml-2 font-normal text-muted-foreground">
-                                ({detailLanguage.native_name})
-                              </span>
-                            )}
-                        </CardTitle>
+                        <div className="flex items-center gap-2">
+                          <BarChart3
+                            className="h-4 w-4 text-primary"
+                            aria-hidden="true"
+                          />
+                          <CardTitle className="font-display text-xl">
+                            {isFr
+                              ? 'Langues du dictionnaire'
+                              : 'Dictionary languages'}
+                          </CardTitle>
+                        </div>
                         <CardDescription className="mt-1">
-                          {detailLanguage.country} · {detailLanguage.region} ·{' '}
-                          {STATUS_LABELS[detailLanguage.status] ??
-                            detailLanguage.status}{' '}
-                          · {detailLanguage.license}
+                          {isFr
+                            ? 'Sélectionnez une langue pour gérer ses lettres, catégories ou responsables.'
+                            : 'Select a language to manage its special letters, categories, or team.'}
                         </CardDescription>
                       </div>
+
+                      {canPropose && (
+                        <Button
+                          type="button"
+                          className="min-h-[44px]"
+                          onClick={() => {
+                            setDetailLanguageId(null);
+                            setCreatingLanguage(true);
+                          }}
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          <span>
+                            {canPublish
+                              ? 'Ajouter une langue'
+                              : 'Proposer une langue'}
+                          </span>
+                        </Button>
+                      )}
                     </div>
                   </CardHeader>
-
-                  <CardContent className="space-y-4">
-                    {detailLanguage.special_chars.length > 0 && (
-                      <p className="font-target text-base text-foreground">
-                        {detailLanguage.special_chars
-                          .map((ch) => formatSpecialCharLabel(ch))
-                          .join('  ')}
+                  <CardContent>
+                    {languages.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Aucune langue configurée pour le moment.
                       </p>
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {languages.map((lang) => {
+                          const isSelected =
+                            detailLanguage?.id === lang.id && !creatingLanguage;
+                          return (
+                            <li key={lang.id}>
+                              <button
+                                type="button"
+                                data-testid={`admin-language-row-${lang.id}`}
+                                aria-current={isSelected ? 'true' : undefined}
+                                onClick={() => openLanguageDetail(lang)}
+                                className={cn(
+                                  'flex min-h-[56px] w-full items-center justify-between gap-4 rounded-lg px-2 py-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  isSelected
+                                    ? 'bg-primary/10 ring-1 ring-primary/30'
+                                    : 'hover:bg-muted/40',
+                                )}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-baseline gap-2">
+                                    <span className="text-base font-semibold text-foreground">
+                                      {lang.name}
+                                    </span>
+                                    {lang.native_name &&
+                                      lang.native_name !== lang.name && (
+                                        <span className="font-target text-sm text-muted-foreground">
+                                          ({lang.native_name})
+                                        </span>
+                                      )}
+                                  </div>
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                    {lang.country} · {lang.region} ·{' '}
+                                    {STATUS_LABELS[lang.status] ?? lang.status}{' '}
+                                    · {lang.license}
+                                  </p>
+                                </div>
+                                <ArrowRight
+                                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     )}
-
-                    <p className="text-xs text-muted-foreground">
-                      Recherche simplifiée :{' '}
-                      {Object.keys(detailLanguage.search_folding ?? {}).length > 0
-                        ? Object.entries(detailLanguage.search_folding ?? {})
-                            .map(([from, to]) => `${from} → ${to}`)
-                            .join(', ')
-                        : isFr
-                          ? 'aucune règle configurée'
-                          : 'no rules configured'}
-                    </p>
-
-                    {(() => {
-                      const canEditLanguage =
-                        Boolean(userId) &&
-                        isLanguageStaff(roleContext, detailLanguage.id, [
-                          'steward',
-                        ]);
-                      const canManageCategories =
-                        Boolean(userId) &&
-                        isLanguageStaff(roleContext, detailLanguage.id, [
-                          'moderator',
-                          'steward',
-                        ]);
-
-                      return (
-                        <div className="divide-y divide-border border-t border-border pt-2">
-                          {canEditLanguage && (
-                            <div className="py-2">
-                              <button
-                                type="button"
-                                aria-expanded={openSections.edit}
-                                aria-controls="lang-section-edit"
-                                onClick={() => toggleSubSection('edit')}
-                                className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
-                              >
-                                <span className="inline-flex items-center gap-2">
-                                  <Pencil
-                                    className="h-4 w-4 text-muted-foreground"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Modifier</span>
-                                </span>
-                                <ChevronDown
-                                  className={cn(
-                                    'h-4 w-4 text-muted-foreground transition-transform',
-                                    openSections.edit && 'rotate-180',
-                                  )}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                              {openSections.edit && (
-                                <div id="lang-section-edit" className="pt-4">
-                                  <LanguageWizard
-                                    key={detailLanguage.id}
-                                    repo={repo}
-                                    existingLanguages={languages}
-                                    language={detailLanguage}
-                                    canPublish={canPublish}
-                                    onSaved={handleLanguageSaved}
-                                    onCancel={() => toggleSubSection('edit')}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {canManageCategories && (
-                            <div className="py-2">
-                              <button
-                                type="button"
-                                aria-expanded={openSections.categories}
-                                aria-controls="lang-section-categories"
-                                onClick={() => toggleSubSection('categories')}
-                                className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
-                              >
-                                <span className="inline-flex items-center gap-2">
-                                  <FolderOpen
-                                    className="h-4 w-4 text-muted-foreground"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Catégories</span>
-                                </span>
-                                <ChevronDown
-                                  className={cn(
-                                    'h-4 w-4 text-muted-foreground transition-transform',
-                                    openSections.categories && 'rotate-180',
-                                  )}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                              {openSections.categories && (
-                                <div
-                                  id="lang-section-categories"
-                                  className="pt-4"
-                                >
-                                  <CategoryManager
-                                    key={detailLanguage.id}
-                                    repo={repo}
-                                    language={detailLanguage}
-                                    onClose={() =>
-                                      toggleSubSection('categories')
-                                    }
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {canEditLanguage && (
-                            <div className="py-2">
-                              <button
-                                type="button"
-                                aria-expanded={openSections.members}
-                                aria-controls="lang-section-members"
-                                onClick={() => toggleSubSection('members')}
-                                className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
-                              >
-                                <span className="inline-flex items-center gap-2">
-                                  <Users
-                                    className="h-4 w-4 text-muted-foreground"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Responsables</span>
-                                </span>
-                                <ChevronDown
-                                  className={cn(
-                                    'h-4 w-4 text-muted-foreground transition-transform',
-                                    openSections.members && 'rotate-180',
-                                  )}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                              {openSections.members && (
-                                <div id="lang-section-members" className="pt-4">
-                                  <LanguageMembersManager
-                                    key={detailLanguage.id}
-                                    repo={repo}
-                                    language={detailLanguage}
-                                    onClose={() => toggleSubSection('members')}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
                   </CardContent>
                 </Card>
-              </div>
-            ) : (
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <BarChart3
-                          className="h-4 w-4 text-primary"
-                          aria-hidden="true"
-                        />
-                        <CardTitle className="font-display text-xl">
-                          {isFr
-                            ? 'Langues du dictionnaire'
-                            : 'Dictionary languages'}
-                        </CardTitle>
-                      </div>
-                      <CardDescription className="mt-1">
-                        {isFr
-                          ? 'Touchez une langue pour modifier ses lettres, catégories ou responsables.'
-                          : 'Select a language to manage its special letters, categories, or team.'}
-                      </CardDescription>
-                    </div>
-
-                    {canPropose && (
-                      <Button
-                        type="button"
-                        className="min-h-[44px]"
-                        onClick={() => setCreatingLanguage(true)}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        <span>
-                          {canPublish
-                            ? 'Ajouter une langue'
-                            : 'Proposer une langue'}
-                        </span>
-                      </Button>
-                    )}
+              }
+              detail={
+                creatingLanguage ? (
+                  <div className="space-y-4">
+                    <button
+                      type="button"
+                      onClick={() => setCreatingLanguage(false)}
+                      className="xl:hidden inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {isFr ? 'Toutes les langues' : 'Back to all languages'}
+                      </span>
+                    </button>
+                    <h2 className="font-display text-2xl font-semibold text-foreground">
+                      {canPublish
+                        ? 'Ajouter une langue'
+                        : 'Proposer une langue'}
+                    </h2>
+                    <LanguageWizard
+                      repo={repo}
+                      existingLanguages={languages}
+                      canPublish={canPublish}
+                      onSaved={handleLanguageSaved}
+                      onCancel={() => setCreatingLanguage(false)}
+                      onOpenCategories={(lang) =>
+                        openLanguageDetail(lang, 'categories')
+                      }
+                      onOpenMembers={(lang) =>
+                        openLanguageDetail(lang, 'members')
+                      }
+                    />
                   </div>
-                </CardHeader>
-                <CardContent>
-                  {languages.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      Aucune langue configurée pour le moment.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {languages.map((lang) => (
-                        <li key={lang.id}>
-                          <button
-                            type="button"
-                            data-testid={`admin-language-row-${lang.id}`}
-                            onClick={() => openLanguageDetail(lang)}
-                            className="flex min-h-[56px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-muted/40 px-2 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-baseline gap-2">
-                                <span className="text-base font-semibold text-foreground">
-                                  {lang.name}
-                                </span>
-                                {lang.native_name &&
-                                  lang.native_name !== lang.name && (
-                                    <span className="font-target text-sm text-muted-foreground">
-                                      ({lang.native_name})
+                ) : detailLanguage ? (
+                  <div className="space-y-4">
+                    <button
+                      type="button"
+                      onClick={() => setDetailLanguageId(null)}
+                      className="xl:hidden inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {isFr ? 'Toutes les langues' : 'Back to all languages'}
+                      </span>
+                    </button>
+
+                    <Card
+                      data-testid={`admin-language-detail-${detailLanguage.id}`}
+                    >
+                      <CardHeader>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div>
+                            <CardTitle className="font-display text-2xl">
+                              {detailLanguage.name}
+                              {detailLanguage.native_name &&
+                                detailLanguage.native_name !==
+                                  detailLanguage.name && (
+                                  <span className="font-target ml-2 font-normal text-muted-foreground">
+                                    ({detailLanguage.native_name})
+                                  </span>
+                                )}
+                            </CardTitle>
+                            <CardDescription className="mt-1">
+                              {detailLanguage.country} · {detailLanguage.region}{' '}
+                              ·{' '}
+                              {STATUS_LABELS[detailLanguage.status] ??
+                                detailLanguage.status}{' '}
+                              · {detailLanguage.license}
+                            </CardDescription>
+                          </div>
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="space-y-4">
+                        {detailLanguage.special_chars.length > 0 && (
+                          <p className="font-target text-base text-foreground">
+                            {detailLanguage.special_chars
+                              .map((ch) => formatSpecialCharLabel(ch))
+                              .join('  ')}
+                          </p>
+                        )}
+
+                        <p className="text-xs text-muted-foreground">
+                          Recherche simplifiée :{' '}
+                          {Object.keys(detailLanguage.search_folding ?? {})
+                            .length > 0
+                            ? Object.entries(
+                                detailLanguage.search_folding ?? {},
+                              )
+                                .map(([from, to]) => `${from} → ${to}`)
+                                .join(', ')
+                            : isFr
+                              ? 'aucune règle configurée'
+                              : 'no rules configured'}
+                        </p>
+
+                        {(() => {
+                          const canEditLanguage =
+                            Boolean(userId) &&
+                            isLanguageStaff(roleContext, detailLanguage.id, [
+                              'steward',
+                            ]);
+                          const canManageCategories =
+                            Boolean(userId) &&
+                            isLanguageStaff(roleContext, detailLanguage.id, [
+                              'moderator',
+                              'steward',
+                            ]);
+
+                          return (
+                            <div className="divide-y divide-border border-t border-border pt-2">
+                              {canEditLanguage && (
+                                <div className="py-2">
+                                  <button
+                                    type="button"
+                                    aria-expanded={openSections.edit}
+                                    aria-controls="lang-section-edit"
+                                    onClick={() => toggleSubSection('edit')}
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
+                                  >
+                                    <span className="inline-flex items-center gap-2">
+                                      <Pencil
+                                        className="h-4 w-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Modifier</span>
                                     </span>
+                                    <ChevronDown
+                                      className={cn(
+                                        'h-4 w-4 text-muted-foreground transition-transform',
+                                        openSections.edit && 'rotate-180',
+                                      )}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                  {openSections.edit && (
+                                    <div
+                                      id="lang-section-edit"
+                                      className="pt-4"
+                                    >
+                                      <LanguageWizard
+                                        key={detailLanguage.id}
+                                        repo={repo}
+                                        existingLanguages={languages}
+                                        language={detailLanguage}
+                                        canPublish={canPublish}
+                                        onSaved={handleLanguageSaved}
+                                        onCancel={() =>
+                                          toggleSubSection('edit')
+                                        }
+                                      />
+                                    </div>
                                   )}
-                              </div>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {lang.country} · {lang.region} ·{' '}
-                                {STATUS_LABELS[lang.status] ?? lang.status} ·{' '}
-                                {lang.license}
-                              </p>
+                                </div>
+                              )}
+
+                              {canManageCategories && (
+                                <div className="py-2">
+                                  <button
+                                    type="button"
+                                    aria-expanded={openSections.categories}
+                                    aria-controls="lang-section-categories"
+                                    onClick={() =>
+                                      toggleSubSection('categories')
+                                    }
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
+                                  >
+                                    <span className="inline-flex items-center gap-2">
+                                      <FolderOpen
+                                        className="h-4 w-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Catégories</span>
+                                    </span>
+                                    <ChevronDown
+                                      className={cn(
+                                        'h-4 w-4 text-muted-foreground transition-transform',
+                                        openSections.categories && 'rotate-180',
+                                      )}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                  {openSections.categories && (
+                                    <div
+                                      id="lang-section-categories"
+                                      className="pt-4"
+                                    >
+                                      <CategoryManager
+                                        key={detailLanguage.id}
+                                        repo={repo}
+                                        language={detailLanguage}
+                                        onClose={() =>
+                                          toggleSubSection('categories')
+                                        }
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {canEditLanguage && (
+                                <div className="py-2">
+                                  <button
+                                    type="button"
+                                    aria-expanded={openSections.members}
+                                    aria-controls="lang-section-members"
+                                    onClick={() => toggleSubSection('members')}
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
+                                  >
+                                    <span className="inline-flex items-center gap-2">
+                                      <Users
+                                        className="h-4 w-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Responsables</span>
+                                    </span>
+                                    <ChevronDown
+                                      className={cn(
+                                        'h-4 w-4 text-muted-foreground transition-transform',
+                                        openSections.members && 'rotate-180',
+                                      )}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                  {openSections.members && (
+                                    <div
+                                      id="lang-section-members"
+                                      className="pt-4"
+                                    >
+                                      <LanguageMembersManager
+                                        key={detailLanguage.id}
+                                        repo={repo}
+                                        language={detailLanguage}
+                                        onClose={() =>
+                                          toggleSubSection('members')
+                                        }
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            <ArrowRight
-                              className="h-4 w-4 shrink-0 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+                          );
+                        })()}
+                      </CardContent>
+                    </Card>
+                  </div>
+                ) : (
+                  <Card className="border-dashed">
+                    <CardHeader>
+                      <CardTitle className="font-display text-xl">
+                        {isFr
+                          ? 'Fiche détaillée de la langue'
+                          : 'Language details'}
+                      </CardTitle>
+                      <CardDescription>
+                        {isFr
+                          ? 'Sélectionnez une langue dans la liste à gauche pour consulter ses lettres spéciales, ses catégories et son équipe.'
+                          : 'Select a language from the list on the left to manage its special characters, categories, and team.'}
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                )
+              }
+            />
 
             {canPublish && (
               <div className="pt-2 text-right">
@@ -991,7 +1070,8 @@ export function AdminPage() {
             role="tabpanel"
             aria-labelledby="admin-tab-utilisateurs"
           >
-            <Card>
+            <ReadingLayout>
+              <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <ShieldCheck
@@ -1066,6 +1146,7 @@ export function AdminPage() {
                 )}
               </CardContent>
             </Card>
+            </ReadingLayout>
           </div>
         )}
 
@@ -1076,66 +1157,68 @@ export function AdminPage() {
             role="tabpanel"
             aria-labelledby="admin-tab-imports"
           >
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="font-display text-xl">
-                      {isFr
-                        ? 'Derniers imports en masse'
-                        : 'Recent bulk imports'}
-                    </CardTitle>
-                    <CardDescription>
-                      {isFr
-                        ? 'Historique des lots CSV ou Excel importés dans le lexique.'
-                        : 'History of CSV or Excel batches imported into the lexicon.'}
-                    </CardDescription>
+            <ReadingLayout>
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <CardTitle className="font-display text-xl">
+                        {isFr
+                          ? 'Derniers imports en masse'
+                          : 'Recent bulk imports'}
+                      </CardTitle>
+                      <CardDescription>
+                        {isFr
+                          ? 'Historique des lots CSV ou Excel importés dans le lexique.'
+                          : 'History of CSV or Excel batches imported into the lexicon.'}
+                      </CardDescription>
+                    </div>
+                    <Link to="/import">
+                      <Button variant="outline" size="sm" className="min-h-[44px]">
+                        <FileSpreadsheet
+                          className="h-4 w-4"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {isFr ? 'Nouvel import CSV/XLSX' : 'New CSV/XLSX import'}
+                        </span>
+                      </Button>
+                    </Link>
                   </div>
-                  <Link to="/import">
-                    <Button variant="outline" size="sm" className="min-h-[44px]">
-                      <FileSpreadsheet
-                        className="h-4 w-4"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {isFr ? 'Nouvel import CSV/XLSX' : 'New CSV/XLSX import'}
-                      </span>
-                    </Button>
-                  </Link>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {!stats || stats.recentBatches.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {isFr
-                      ? 'Aucun import en masse enregistré pour cette portée.'
-                      : 'No bulk import batches recorded for this scope.'}
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border">
-                    {stats.recentBatches.map((batch) => (
-                      <div
-                        key={batch.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm first:pt-0 last:pb-0"
-                      >
-                        <div>
-                          <span className="font-medium text-foreground">
-                            {batch.filename}
-                          </span>
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            ({batch.target_status})
-                          </span>
+                </CardHeader>
+                <CardContent>
+                  {!stats || stats.recentBatches.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {isFr
+                        ? 'Aucun import en masse enregistré pour cette portée.'
+                        : 'No bulk import batches recorded for this scope.'}
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {stats.recentBatches.map((batch) => (
+                        <div
+                          key={batch.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm first:pt-0 last:pb-0"
+                        >
+                          <div>
+                            <span className="font-medium text-foreground">
+                              {batch.filename}
+                            </span>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              ({batch.target_status})
+                            </span>
+                          </div>
+                          <div className="text-xs tabular-nums text-muted-foreground">
+                            {batch.imported}/{batch.total_rows} importées ·{' '}
+                            {batch.rejected} rejetées
+                          </div>
                         </div>
-                        <div className="text-xs tabular-nums text-muted-foreground">
-                          {batch.imported}/{batch.total_rows} importées ·{' '}
-                          {batch.rejected} rejetées
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </ReadingLayout>
           </div>
         )}
       </div>

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import React, {useEffect, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
+import {GridLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
 import {useI18n} from '@/src/i18n';
@@ -320,12 +321,12 @@ export function HomePage() {
         </h2>
 
         {loadingLanguages ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <GridLayout>
             <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
             <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-          </div>
+          </GridLayout>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <GridLayout>
             {languages.map((lang) => {
               const monogram = getLanguageMonogram(lang);
               const count = entryCountsByLanguage[lang.id] ?? 0;
@@ -405,7 +406,7 @@ export function HomePage() {
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </Link>
-          </div>
+          </GridLayout>
         )}
       </section>
     </div>

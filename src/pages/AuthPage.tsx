@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 import {Link, useNavigate, useSearchParams} from 'react-router-dom';
 import {z} from 'zod';
+import {FormLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {
   Card,
@@ -235,8 +236,101 @@ export function AuthPage() {
         </div>
       )}
 
-      <div className="space-y-6">
-        <Card className="w-full">
+      <FormLayout
+        mainMaxWidth="xl"
+        aside={
+          <div className="space-y-6">
+            <Card className="bg-muted/25">
+              <CardHeader>
+                <CardTitle className="font-display text-lg">
+                  {isFr ? 'Pourquoi créer un compte ?' : 'Why create an account?'}
+                </CardTitle>
+                <CardDescription>
+                  {isFr
+                    ? 'Participez librement à la documentation des langues.'
+                    : 'Take part in documenting Cameroonian languages.'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-muted-foreground">
+                <ul className="list-disc space-y-2 pl-5">
+                  <li>
+                    {isFr
+                      ? 'Proposer de nouveaux mots, exemples et prononciations vocales.'
+                      : 'Submit new words, usage examples, and voice recordings.'}
+                  </li>
+                  <li>
+                    {isFr
+                      ? 'Suivre la validation de vos contributions et enrichir vos langues.'
+                      : 'Track the review status of your contributions and languages.'}
+                  </li>
+                  <li>
+                    {isFr
+                      ? 'Proposer une nouvelle langue à la communauté.'
+                      : 'Propose a new language for the community.'}
+                  </li>
+                </ul>
+                <div className="flex flex-wrap gap-4 border-t border-border pt-3 text-sm">
+                  <Link
+                    to="/a-propos"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {isFr ? 'À propos de MboaLang' : 'About MboaLang'}
+                  </Link>
+                  <Link
+                    to="/legal"
+                    className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {isFr ? 'Mentions légales' : 'Legal notice'}
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+
+            {showDevPreviewSwitcher && (
+              <Card data-testid="dev-preview-role-switcher" className="w-full">
+                <CardHeader>
+                  <CardTitle className="font-display text-xl">
+                    {isFr
+                      ? 'Sélecteur de rôle en aperçu local (développement)'
+                      : 'Local preview role switcher (development)'}
+                  </CardTitle>
+                  <CardDescription>
+                    {isFr
+                      ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
+                      : 'Local preview mode active: test role permissions here before going live.'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      'visitor',
+                      'contributor',
+                      'moderator',
+                      'admin',
+                    ] as GlobalRole[]
+                  ).map((role) => (
+                    <Button
+                      key={role}
+                      variant={globalRole === role ? 'default' : 'outline'}
+                      onClick={() => {
+                        setPreviewRole(role);
+                        if (role !== 'visitor' && safeRedirect) {
+                          navigate(safeRedirect, {replace: true});
+                        }
+                      }}
+                      className="justify-start"
+                    >
+                      {role}
+                    </Button>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        }
+      >
+        <div className="space-y-6">
+          <Card className="w-full">
             <CardHeader>
               {authTab === 'forgot' ? (
                 <div className="space-y-2">
@@ -499,45 +593,51 @@ export function AuthPage() {
             </CardContent>
           </Card>
 
-        {showDevPreviewSwitcher && (
-          <Card
-            data-testid="dev-preview-role-switcher"
-            className="w-full"
-          >
-            <CardHeader>
-              <CardTitle className="font-display text-xl">
-                {isFr
-                  ? 'Sélecteur de rôle en aperçu local (développement)'
-                  : 'Local preview role switcher (development)'}
-              </CardTitle>
-              <CardDescription>
-                {isFr
-                  ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
-                  : 'Local preview mode active: test role permissions here before going live.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-2 sm:grid-cols-2">
-              {(
-                ['visitor', 'contributor', 'moderator', 'admin'] as GlobalRole[]
-              ).map((role) => (
-                <Button
-                  key={role}
-                  variant={globalRole === role ? 'default' : 'outline'}
-                  onClick={() => {
-                    setPreviewRole(role);
-                    if (role !== 'visitor' && safeRedirect) {
-                      navigate(safeRedirect, {replace: true});
-                    }
-                  }}
-                  className="justify-start"
-                >
-                  {role}
-                </Button>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-      </div>
+          {showDevPreviewSwitcher && (
+            <Card
+              data-testid="dev-preview-role-switcher-mobile"
+              className="w-full lg:hidden"
+            >
+              <CardHeader>
+                <CardTitle className="font-display text-xl">
+                  {isFr
+                    ? 'Sélecteur de rôle en aperçu local (développement)'
+                    : 'Local preview role switcher (development)'}
+                </CardTitle>
+                <CardDescription>
+                  {isFr
+                    ? 'Mode d’aperçu local actif : testez ici les permissions de chaque rôle avant la mise en ligne.'
+                    : 'Local preview mode active: test role permissions here before going live.'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    'visitor',
+                    'contributor',
+                    'moderator',
+                    'admin',
+                  ] as GlobalRole[]
+                ).map((role) => (
+                  <Button
+                    key={role}
+                    variant={globalRole === role ? 'default' : 'outline'}
+                    onClick={() => {
+                      setPreviewRole(role);
+                      if (role !== 'visitor' && safeRedirect) {
+                        navigate(safeRedirect, {replace: true});
+                      }
+                    }}
+                    className="justify-start"
+                  >
+                    {role}
+                  </Button>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </FormLayout>
     </div>
   );
 }
