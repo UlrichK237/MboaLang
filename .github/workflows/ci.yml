@@ -28,5 +28,10 @@ jobs:
       - name: Unit tests
         run: npm run test
 
+      - name: Verify Vercel API bundle is up to date
+        run: |
+          npm run build:api
+          git diff --exit-code api/index.js
+
       - name: Production build
         run: npm run build

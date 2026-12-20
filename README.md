@@ -156,6 +156,17 @@ Le workflow `.github/workflows/backup-weekly.yml` lance `scripts/backup.sh` chaq
 
 Pour les deux hébergements, la commande de build est `npm run build` et le point d’entrée serveur est `npm run start` (`tsx server.ts` sur le port `3000`).
 
+### Déploiement sur Vercel
+
+Le routage Vercel (`vercel.json`) sert le frontend compilé (`dist/`) via le CDN et délègue `/api/*`, `/sitemap.xml` et `/entry/:id` à la fonction serverless `api/index.js` empaquetée depuis `server/vercel-entry.ts`.
+
+- **À chaque modification de `server.ts` ou du dossier `server/`**, lancez impérativement :
+  ```bash
+  npm run build:api
+  ```
+  puis **commitez `api/index.js`** avec vos changements.
+- La CI (`.github/workflows/ci.yml`) exécute `npm run build:api` puis `git diff --exit-code api/index.js` et échoue si `api/index.js` n’est pas à jour.
+
 ---
 
 ## Audio mobile (Android & iPhone) et Plan B de transcodage

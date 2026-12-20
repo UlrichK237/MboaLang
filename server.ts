@@ -40,7 +40,7 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function resolveEntryAndLanguage(entryId: string): Promise<{
+export async function resolveEntryAndLanguage(entryId: string): Promise<{
   entry: Entry | null;
   language: Language | null;
 }> {
