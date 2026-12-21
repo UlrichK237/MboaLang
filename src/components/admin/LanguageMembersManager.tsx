@@ -180,7 +180,7 @@ export function LanguageMembersManager({
           onSubmit={(e) => void handleAddMember(e)}
           className="grid gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-[1fr_180px_auto]"
         >
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="member-email">Adresse e-mail de la personne *</Label>
             <Input
               id="member-email"
@@ -192,26 +192,26 @@ export function LanguageMembersManager({
               required
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="member-role">Rôle pour cette langue</Label>
             <select
               id="member-role"
               value={role}
               onChange={(e) => setRole(e.target.value as LanguageMemberRole)}
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+              className="mt-1.5 min-h-[44px] w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
             >
               <option value="contributor">Contributeur</option>
               <option value="moderator">Modérateur</option>
               <option value="steward">Responsable</option>
             </select>
           </div>
-          <div className="flex items-end">
+          <div className="flex min-w-0 items-end">
             <Button
               type="submit"
               disabled={submitting}
               className="min-h-[44px] w-full sm:w-auto"
             >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{submitting ? 'Ajout…' : 'Ajouter'}</span>
             </Button>
           </div>

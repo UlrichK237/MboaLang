@@ -1087,7 +1087,7 @@ export function QuickEntryPage() {
                 >
                   {/* Type et Statut déplacés dans Plus de champs */}
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="qe-type">Type</Label>
                       <select
                         id="qe-type"
@@ -1098,7 +1098,7 @@ export function QuickEntryPage() {
                             entryType: e.target.value as EntryType,
                           }))
                         }
-                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                        className="flex min-h-[44px] w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground"
                       >
                         <option value="word">Mot</option>
                         <option value="phrase">Expression courte</option>
@@ -1107,7 +1107,7 @@ export function QuickEntryPage() {
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="qe-status">Statut</Label>
                       <select
                         id="qe-status"
@@ -1123,7 +1123,7 @@ export function QuickEntryPage() {
                             targetStatus: e.target.value as EntryStatus,
                           }))
                         }
-                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground disabled:opacity-60"
+                        className="flex min-h-[44px] w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground disabled:opacity-60"
                       >
                         {!draft.recordFirstTranscribeLater && (
                           <option value="validated">Validé (publié)</option>
@@ -1142,7 +1142,7 @@ export function QuickEntryPage() {
 
                   {/* Prononciation, Notes tonales, Variante */}
                   <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="qe-ipa">
                         Prononciation (alphabet phonétique)
                       </Label>
@@ -1160,7 +1160,7 @@ export function QuickEntryPage() {
                         placeholder="[...]"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="qe-tones">Notes tonales</Label>
                       <Input
                         id="qe-tones"
@@ -1174,7 +1174,7 @@ export function QuickEntryPage() {
                         placeholder="Ex. ton haut-bas"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="qe-variant">Variante ou village</Label>
                       <Input
                         id="qe-variant"
@@ -1193,7 +1193,7 @@ export function QuickEntryPage() {
                   {/* Détails du sens principal */}
                   <div className="space-y-3 border-t border-border pt-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="pos-0">Catégorie grammaticale</Label>
                         <Input
                           id="pos-0"
@@ -1211,7 +1211,7 @@ export function QuickEntryPage() {
                           placeholder="nom, verbe..."
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="tr-en-0">
                           Traduction anglaise (optionnel)
                         </Label>
@@ -1234,7 +1234,7 @@ export function QuickEntryPage() {
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="ex-src-0">
                           Exemple en langue cible
                         </Label>
@@ -1259,7 +1259,7 @@ export function QuickEntryPage() {
                           placeholder="Phrase d’exemple..."
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="ex-fr-0">
                           Traduction de l’exemple (FR)
                         </Label>
@@ -1282,7 +1282,7 @@ export function QuickEntryPage() {
 
                   {/* Formes liées */}
                   <div className="space-y-2 border-t border-border pt-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium leading-none text-foreground">
                         Formes liées (pluriel, conjugaison...)
                       </p>
@@ -1297,7 +1297,7 @@ export function QuickEntryPage() {
                           }))
                         }
                       >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>Ajouter une forme</span>
                       </Button>
                     </div>
@@ -1354,7 +1354,7 @@ export function QuickEntryPage() {
 
                   {/* Sens supplémentaires */}
                   <div className="space-y-4 border-t border-border pt-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium leading-none text-foreground">
                         Sens supplémentaires
                       </p>
@@ -1378,7 +1378,7 @@ export function QuickEntryPage() {
                           }))
                         }
                       >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>Ajouter un sens</span>
                       </Button>
                     </div>
@@ -1390,7 +1390,7 @@ export function QuickEntryPage() {
                           key={idx}
                           className="space-y-3 border-t border-border pt-3"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-medium text-muted-foreground tabular-nums">
                               Sens {idx + 1}
                             </span>
@@ -1409,7 +1409,7 @@ export function QuickEntryPage() {
                           </div>
 
                           <div className="grid gap-3 sm:grid-cols-3">
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <Label htmlFor={`pos-${idx}`}>
                                 Catégorie grammaticale
                               </Label>
@@ -1433,7 +1433,7 @@ export function QuickEntryPage() {
                               />
                             </div>
 
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <Label htmlFor={`tr-fr-${idx}`}>
                                 Traduction française *
                               </Label>
@@ -1457,7 +1457,7 @@ export function QuickEntryPage() {
                               />
                             </div>
 
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <Label htmlFor={`tr-en-${idx}`}>
                                 Traduction anglaise
                               </Label>
@@ -1483,7 +1483,7 @@ export function QuickEntryPage() {
                           </div>
 
                           <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <Label htmlFor={`ex-src-${idx}`}>
                                 Exemple en langue cible
                               </Label>
@@ -1514,7 +1514,7 @@ export function QuickEntryPage() {
                                 placeholder="Phrase d’exemple..."
                               />
                             </div>
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <Label htmlFor={`ex-fr-${idx}`}>
                                 Traduction de l’exemple (FR)
                               </Label>
@@ -1568,8 +1568,12 @@ export function QuickEntryPage() {
             )}
 
             <div className="pt-2">
-              <Button type="submit" size="lg" className="w-full sm:w-auto">
-                <Send className="h-4 w-4" aria-hidden="true" />
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full min-w-0 whitespace-normal sm:w-auto"
+              >
+                <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   {isTouchDevice
                     ? 'Enregistrer et suivant'
@@ -1621,19 +1625,19 @@ export function QuickEntryPage() {
                 </p>
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-lg bg-muted/40 p-2.5">
+                  <div className="min-w-0 rounded-lg bg-muted/40 p-2.5">
                     <p className="text-muted-foreground">En attente</p>
                     <p className="mt-0.5 text-base font-semibold tabular-nums">
                       {outbox.pendingCount}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-muted/40 p-2.5">
+                  <div className="min-w-0 rounded-lg bg-muted/40 p-2.5">
                     <p className="text-muted-foreground">Envoyés</p>
                     <p className="mt-0.5 text-base font-semibold text-primary tabular-nums">
                       {outbox.syncedCount}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-muted/40 p-2.5">
+                  <div className="min-w-0 rounded-lg bg-muted/40 p-2.5">
                     <p className="text-muted-foreground">Erreurs</p>
                     <p className="mt-0.5 text-base font-semibold text-destructive tabular-nums">
                       {outbox.errorCount}

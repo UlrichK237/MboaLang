@@ -275,7 +275,7 @@ export function CategoryManager({
           onSubmit={(e) => void handleAddCategory(e)}
           className="grid gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-[1fr_1fr_auto]"
         >
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="cat-new-fr">Nom en français *</Label>
             <Input
               id="cat-new-fr"
@@ -286,7 +286,7 @@ export function CategoryManager({
               required
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="cat-new-en">Nom en anglais (facultatif)</Label>
             <Input
               id="cat-new-en"
@@ -296,13 +296,13 @@ export function CategoryManager({
               className="mt-1.5 min-h-[44px]"
             />
           </div>
-          <div className="flex items-end">
+          <div className="flex min-w-0 items-end">
             <Button
               type="submit"
               disabled={savingNew}
               className="min-h-[44px] w-full sm:w-auto"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{savingNew ? 'Ajout…' : 'Ajouter'}</span>
             </Button>
           </div>

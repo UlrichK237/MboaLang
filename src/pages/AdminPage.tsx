@@ -1141,7 +1141,7 @@ export function AdminPage() {
                   onSubmit={(e) => void handleRoleUpdate(e)}
                   className="grid gap-4 sm:grid-cols-[1fr_180px_auto]"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <Label htmlFor="admin-target-uid">
                       {isFr
                         ? 'Identifiant utilisateur cible'
@@ -1155,7 +1155,7 @@ export function AdminPage() {
                       className="mt-1.5"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <Label htmlFor="admin-target-role">
                       {isFr ? 'Nouveau rôle' : 'New role'}
                     </Label>
@@ -1165,7 +1165,7 @@ export function AdminPage() {
                       onChange={(e) =>
                         setTargetRole(e.target.value as GlobalRole)
                       }
-                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                      className="mt-1.5 min-h-[44px] w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
                     >
                       <option value="contributor">Contributeur</option>
                       <option value="moderator">Modérateur</option>
@@ -1173,8 +1173,8 @@ export function AdminPage() {
                       <option value="visitor">Visiteur</option>
                     </select>
                   </div>
-                  <div className="flex items-end">
-                    <Button type="submit" className="min-h-[44px]">
+                  <div className="flex min-w-0 items-end">
+                    <Button type="submit" className="min-h-[44px] w-full sm:w-auto">
                       {isFr ? 'Mettre à jour' : 'Update role'}
                     </Button>
                   </div>

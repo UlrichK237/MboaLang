@@ -690,7 +690,7 @@ export function BulkImportPage() {
           <CardContent className="space-y-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {IMPORT_FIELD_SPECS.map((spec) => (
-                <div key={spec.key} className="space-y-1">
+                <div key={spec.key} className="min-w-0 space-y-1">
                   <label
                     htmlFor={`map-${spec.key}`}
                     className="block text-xs font-medium text-muted-foreground"
@@ -703,7 +703,7 @@ export function BulkImportPage() {
                     onChange={(e) =>
                       handleMappingChange(spec.key, e.target.value)
                     }
-                    className="min-h-[40px] w-full rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[40px] w-full min-w-0 rounded-md border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="">
                       {isFr ? '— Non mappé —' : '— Unmapped —'}

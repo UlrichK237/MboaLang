@@ -20,7 +20,7 @@ import {
   isToneCharacter,
   SpecialCharBar,
 } from '@/src/components/SpecialCharBar';
-import {Button} from '@/src/components/ui/button';
+import {Button, buttonVariants} from '@/src/components/ui/button';
 import {
   Card,
   CardContent,
@@ -45,6 +45,7 @@ import {
   validateSearchFoldingPairs,
   validateSingleCharacterOrMark,
 } from '@/src/lib/lexicon/validation';
+import {cn} from '@/src/lib/utils';
 
 interface LanguageWizardProps {
   repo: LexiconRepository;
@@ -340,16 +341,16 @@ export function LanguageWizard({
                 }). Choisissez votre prochaine étape :`}
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
+        <CardContent className="grid gap-3">
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-[60px] flex-col items-start gap-1 p-4 text-left"
+            className="h-auto min-h-[60px] w-full min-w-0 flex-col items-start justify-start gap-1 whitespace-normal p-4 text-left"
             onClick={() => onOpenCategories?.(createdLanguage)}
           >
             <span className="flex items-center gap-2 font-medium">
-              <FolderPlus className="h-4 w-4 text-primary" aria-hidden="true" />
-              Ajouter des catégories
+              <FolderPlus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Ajouter des catégories</span>
             </span>
             <span className="text-xs font-normal text-muted-foreground">
               Organiser les mots par thèmes (famille, nature…).
@@ -359,12 +360,12 @@ export function LanguageWizard({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-[60px] flex-col items-start gap-1 p-4 text-left"
+            className="h-auto min-h-[60px] w-full min-w-0 flex-col items-start justify-start gap-1 whitespace-normal p-4 text-left"
             onClick={() => onOpenMembers?.(createdLanguage)}
           >
             <span className="flex items-center gap-2 font-medium">
-              <UserPlus className="h-4 w-4 text-primary" aria-hidden="true" />
-              Inviter un responsable
+              <UserPlus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Inviter un responsable</span>
             </span>
             <span className="text-xs font-normal text-muted-foreground">
               Nommer un responsable ou modérateur pour cette langue.
@@ -374,22 +375,22 @@ export function LanguageWizard({
           <Link
             to={isPendingProposal ? '/contribuer' : '/saisie-rapide'}
             onClick={() => setStoredCurrentLanguageId(createdLanguage.id)}
-            className="block"
+            className={cn(
+              buttonVariants({variant: 'default'}),
+              'h-auto min-h-[60px] w-full min-w-0 flex-col items-start justify-start gap-1 whitespace-normal p-4 text-left',
+            )}
           >
-            <Button
-              type="button"
-              className="h-auto min-h-[60px] w-full flex-col items-start gap-1 p-4 text-left"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <PenSquare className="h-4 w-4" aria-hidden="true" />
+            <span className="flex items-center gap-2 font-medium">
+              <PenSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
                 {isPendingProposal ? 'Ajouter des mots' : 'Saisir des mots'}
               </span>
-              <span className="text-xs font-normal opacity-90">
-                {isPendingProposal
-                  ? 'Proposer les premiers mots dans le dictionnaire.'
-                  : 'Ouvrir le poste de saisie rapide.'}
-              </span>
-            </Button>
+            </span>
+            <span className="text-xs font-normal opacity-90">
+              {isPendingProposal
+                ? 'Proposer les premiers mots dans le dictionnaire.'
+                : 'Ouvrir le poste de saisie rapide.'}
+            </span>
           </Link>
         </CardContent>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-4">
@@ -397,10 +398,11 @@ export function LanguageWizard({
             {isPendingProposal ? 'Proposer une autre langue' : 'Retour à la liste des langues'}
           </Button>
           {isPendingProposal && (
-            <Link to="/mes-langues">
-              <Button type="button" variant="outline" size="sm">
-                Voir mes langues
-              </Button>
+            <Link
+              to="/mes-langues"
+              className={buttonVariants({variant: 'outline', size: 'sm'})}
+            >
+              Voir mes langues
             </Link>
           )}
         </div>
