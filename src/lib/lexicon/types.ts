@@ -40,6 +40,24 @@ export interface Category {
   parent_id: string | null;
 }
 
+export interface LanguagePrompt {
+  id: string;
+  language_id: string;
+  text_fr: string;
+  text_en: string | null;
+  category_id: string | null;
+  position: number;
+  created_at?: string;
+}
+
+export interface CreateLanguagePromptInput {
+  language_id: string;
+  text_fr: string;
+  text_en?: string | null;
+  category_id?: string | null;
+  position?: number;
+}
+
 export interface Translation {
   id: string;
   sense_id: string;
@@ -104,8 +122,9 @@ export interface AttachAudioInput {
 export interface Entry {
   id: string;
   language_id: string;
-  headword: string;
+  headword: string | null;
   headword_folded?: string;
+  needsTranscription: boolean;
   ipa: string | null;
   tone_notes: string | null;
   entry_type: EntryType;
@@ -125,7 +144,8 @@ export interface Entry {
 
 export interface CreateEntryInput {
   language_id: string;
-  headword: string;
+  headword: string | null;
+  needsTranscription?: boolean;
   ipa?: string | null;
   tone_notes?: string | null;
   entry_type: EntryType;

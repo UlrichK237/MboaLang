@@ -6,6 +6,7 @@ export const en: Messages = {
     home: 'Home',
     dictionary: 'Dictionary',
     contribute: 'Contribute',
+    sayIt: 'Say it',
     proposeLanguage: 'Propose a language',
     myLanguages: 'My languages',
     quickEntry: 'Quick entry',
@@ -114,13 +115,15 @@ export const en: Messages = {
     changeLanguage: 'Change',
     wordInLanguage: (languageName?: string) =>
       languageName ? `The word in ${languageName}` : 'The word in your language',
-    wordPlaceholder: 'Type the word here…',
+    optionalWordBadge: 'optional',
+    wordOptionalHelper: 'If you know how to write it, write it here',
+    wordPlaceholder: 'If you know how to write it, write it here…',
     frenchMeaningLabel: 'What it means in French',
     frenchMeaningPlaceholder: 'E.g. eau, bonjour, arbre…',
     voiceButton: 'Say the word out loud',
     voiceStopButton: 'Stop recording',
     voiceRetryButton: 'Record again',
-    voiceOptionalHint: 'Optional · 30 seconds max',
+    voiceOptionalHint: 'Record your voice · 30 seconds max',
     voiceImportButton: 'Or choose an audio file',
     voiceConsentSummary:
       'By recording, you confirm that the speaker agrees to share their voice publicly in this open dictionary.',
@@ -146,11 +149,18 @@ export const en: Messages = {
     thankYouTitle: 'Thank you for your contribution!',
     thankYouSynced:
       'Your submission has been sent for review before publication.',
+    thankYouVoiceOnly:
+      'Thank you! Your word is recorded, and the team will transcribe it before publishing.',
     thankYouOffline:
       'Your submission is saved on your device and will upload automatically when connected.',
     addAnotherButton: 'Add another word',
     missingRequired:
-      'Please enter both the word and its French meaning.',
+      'Record your voice or type the word, and enter its French meaning.',
+    missingVoiceOrWord:
+      'Please record your voice or type the word in the language.',
+    missingFrenchMeaning: 'Please enter what it means in French.',
+    audioUploadFailed:
+      'Voice recording upload failed. Your entry was not saved; please try again.',
     examplePairRequired:
       'To add an example, fill in both the sentence and its French translation.',
     signInRequired: 'Please sign in to send your word.',
@@ -162,10 +172,42 @@ export const en: Messages = {
     signInPromptSupabase:
       'Sign in to submit a word or voice recording.',
     guideTitle: 'How it works',
-    guideStep1: '1. Write the word and its meaning in French.',
-    guideStep2:
-      '2. If possible, say the word out loud with the speaker’s consent.',
+    guideStep1:
+      '1. Tap the microphone to say the word out loud (or write it if you know how).',
+    guideStep2: '2. Enter what the word means in French.',
     guideStep3:
       '3. Your submission works offline too and syncs as soon as you reconnect.',
+  },
+  sayIt: {
+    kicker: 'Guided voice mode',
+    titleForLanguage: (languageName?: string) =>
+      languageName ? `Say it in ${languageName}` : 'Say it in your language',
+    subtitle:
+      'Read the French prompt and record how to say it in your language. No typing required.',
+    recordHint: 'Tap the microphone and say it out loud · 30s max',
+    nextButton: 'Next',
+    submittingButton: 'Saving…',
+    skipButton: "I don't know",
+    progressLabel: (current: number, total: number) =>
+      `Prompt ${current} of ${total}`,
+    emptyTitle: 'No prompts available yet',
+    emptyDescription:
+      'No prompts have been added for this language yet. Ask a steward to import a prompt list or contribute a word freely.',
+    managePromptsLink: 'Import prompts (Administration)',
+    freeContributeLink: 'Contribute a word freely',
+    signInRequired:
+      'Sign in to record your spoken answers in guided voice mode.',
+    completedTitle: 'Thank you for participating!',
+    completedSummary: (recorded: number, skipped: number) =>
+      `${recorded} voice response(s) saved and ${skipped} skipped. The team will transcribe them before publishing.`,
+    completedOfflineNote:
+      'Some responses are saved on your device and will upload automatically when connected.',
+    restartButton: 'Start over',
+    browseDictionary: 'Browse dictionary',
+    guideTitle: 'How it works',
+    guideStep1: '1. Read the French word or phrase shown on screen.',
+    guideStep2: '2. Record your voice and tap "Next".',
+    guideStep3:
+      '3. If you are not sure how to say it, simply tap "I don\'t know".',
   },
 };

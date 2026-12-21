@@ -7,6 +7,7 @@ import {
   Clock,
   FileSpreadsheet,
   FolderOpen,
+  ListChecks,
   Pencil,
   Plus,
   ShieldAlert,
@@ -19,6 +20,7 @@ import {Link, useSearchParams} from 'react-router-dom';
 import {CategoryManager} from '@/src/components/admin/CategoryManager';
 import {LanguageMembersManager} from '@/src/components/admin/LanguageMembersManager';
 import {LanguageWizard} from '@/src/components/admin/LanguageWizard';
+import {PromptManager} from '@/src/components/admin/PromptManager';
 import {ReadingLayout, SplitLayout} from '@/src/components/layout';
 import {formatSpecialCharLabel} from '@/src/components/SpecialCharBar';
 import {Button} from '@/src/components/ui/button';
@@ -48,7 +50,7 @@ import type {
 import {cn} from '@/src/lib/utils';
 
 type AdminTabId = 'valider' | 'langues' | 'utilisateurs' | 'imports';
-type DetailSubSection = 'edit' | 'categories' | 'members';
+type DetailSubSection = 'edit' | 'categories' | 'prompts' | 'members';
 
 const STATUS_LABELS: Record<LanguageStatus, string> = {
   draft: 'Brouillon',
@@ -77,6 +79,7 @@ export function AdminPage() {
   >({
     edit: false,
     categories: false,
+    prompts: false,
     members: false,
   });
 
@@ -250,6 +253,7 @@ export function AdminPage() {
     setOpenSections({
       edit: initialSection === 'edit',
       categories: initialSection === 'categories',
+      prompts: initialSection === 'prompts',
       members: initialSection === 'members',
     });
   };
@@ -977,6 +981,48 @@ export function AdminPage() {
                                         language={detailLanguage}
                                         onClose={() =>
                                           toggleSubSection('categories')
+                                        }
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {canEditLanguage && (
+                                <div className="py-2">
+                                  <button
+                                    type="button"
+                                    aria-expanded={openSections.prompts}
+                                    aria-controls="lang-section-prompts"
+                                    onClick={() => toggleSubSection('prompts')}
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-foreground hover:text-primary cursor-pointer"
+                                  >
+                                    <span className="inline-flex items-center gap-2">
+                                      <ListChecks
+                                        className="h-4 w-4 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Invites vocales (Dis-le)</span>
+                                    </span>
+                                    <ChevronDown
+                                      className={cn(
+                                        'h-4 w-4 text-muted-foreground transition-transform',
+                                        openSections.prompts && 'rotate-180',
+                                      )}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                  {openSections.prompts && (
+                                    <div
+                                      id="lang-section-prompts"
+                                      className="pt-4"
+                                    >
+                                      <PromptManager
+                                        key={detailLanguage.id}
+                                        repo={repo}
+                                        language={detailLanguage}
+                                        onClose={() =>
+                                          toggleSubSection('prompts')
                                         }
                                       />
                                     </div>

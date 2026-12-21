@@ -41,6 +41,7 @@ function buildAlphabetFilters(
   }
 
   for (const entry of entries) {
+    if (!entry.headword) continue;
     const cleaned = entry.headword.replace(/^\[EXEMPLE\]\s*/i, '').trim();
     const first = Array.from(normalizeNFC(cleaned))[0];
     if (first && /[\p{L}]/u.test(first)) {
@@ -501,7 +502,10 @@ export function DictionaryPage() {
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <div className="flex flex-wrap items-baseline gap-3">
                     <h2 className="font-target text-2xl font-bold text-foreground">
-                      {entry.headword}
+                      {entry.headword ??
+                        (isFr
+                          ? 'Mot vocal à transcrire'
+                          : 'Voice entry to transcribe')}
                     </h2>
                     {entry.ipa && (
                       <span className="font-target text-sm text-muted-foreground">

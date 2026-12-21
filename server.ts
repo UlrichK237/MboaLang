@@ -14,6 +14,7 @@ import {executeBulkImport} from './server/import';
 import {
   executeAudioModeration,
   executeEntryModeration,
+  executeEntryTranscription,
   executeGlobalRoleUpdate,
 } from './server/moderation';
 import {
@@ -57,7 +58,12 @@ export async function resolveEntryAndLanguage(entryId: string): Promise<{
   const anon = createAnonSupabaseClient();
   const repo = new SupabaseLexiconRepository(anon);
   const entry = await repo.getEntryById(entryId);
-  if (!entry || entry.status !== 'validated') {
+  if (
+    !entry ||
+    entry.status !== 'validated' ||
+    entry.needsTranscription ||
+    !entry.headword
+  ) {
     return {entry: null, language: null};
   }
   const langs = await repo.listLanguages();
@@ -174,7 +180,7 @@ export async function processAudioUpload(
   // Contrôle d'autorisation par RLS via req.supabase
   const {data: entryRow, error: entryErr} = await userClient
     .from('entries')
-    .select('id, language_id')
+    .select('id, language_id, needs_transcription')
     .eq('id', validated.entry_id)
     .maybeSingle();
 
@@ -187,6 +193,7 @@ export async function processAudioUpload(
 
   const publishDirectly =
     Boolean((rawMeta as {publish_directly?: boolean}).publish_directly) &&
+    !(entryRow as {needs_transcription?: boolean}).needs_transcription &&
     isLanguageStaff(roleCtx, entryRow.language_id, ['moderator', 'steward']);
 
   const bucket: AudioBucket = publishDirectly
@@ -573,6 +580,32 @@ export function createApp(options: CreateAppOptions = {}) {
       res
         .status(500)
         .json({error: 'Erreur serveur lors de la modération audio.'});
+    }
+  });
+
+  app.post('/api/moderation/transcribe', requireAuth, async (req, res) => {
+    if (!req.auth || !req.supabase) {
+      res.status(401).json({error: 'Authentification requise.'});
+      return;
+    }
+    try {
+      const result = await executeEntryTranscription({
+        userClient: req.supabase,
+        serviceClientFactory: () =>
+          createPrivilegedServiceClient('promote-audio-bucket'),
+        actorId: req.auth.user.id,
+        roleCtx: {
+          userId: req.auth.user.id,
+          globalRole: req.auth.globalRole,
+          memberships: req.auth.memberships,
+        },
+        body: req.body,
+      });
+      res.status(result.statusCode).json(result.payload);
+    } catch {
+      res
+        .status(500)
+        .json({error: 'Erreur serveur lors de la transcription.'});
     }
   });
 

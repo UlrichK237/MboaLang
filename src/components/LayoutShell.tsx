@@ -241,6 +241,9 @@ export function LayoutShell({
             <NavLink to="/contribuer" className={navLinkClass}>
               {t.nav.contribute}
             </NavLink>
+            <NavLink to="/dis-le" className={navLinkClass}>
+              {t.nav.sayIt}
+            </NavLink>
             <NavLink to="/a-propos" className={navLinkClass}>
               {t.nav.about}
             </NavLink>
@@ -520,6 +523,13 @@ export function LayoutShell({
                     onClick={() => setMobileDrawerOpen(false)}
                   >
                     <span className="truncate">{t.nav.contribute}</span>
+                  </NavLink>
+                  <NavLink
+                    to="/dis-le"
+                    className={drawerLinkClass}
+                    onClick={() => setMobileDrawerOpen(false)}
+                  >
+                    <span className="truncate">{t.nav.sayIt}</span>
                   </NavLink>
                   <NavLink
                     to="/a-propos"

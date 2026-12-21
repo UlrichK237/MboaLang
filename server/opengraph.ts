@@ -22,7 +22,12 @@ export function buildEntryOpenGraphMeta(
   canonicalUrl: string,
   imageUrl = '/og-image.png',
 ): OpenGraphMeta {
-  if (!entry || entry.status !== 'validated') {
+  if (
+    !entry ||
+    entry.status !== 'validated' ||
+    entry.needsTranscription ||
+    !entry.headword
+  ) {
     return {
       title: 'MboaLang — Dictionnaire collaboratif multi-langues',
       description:

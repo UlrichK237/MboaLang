@@ -85,6 +85,8 @@ export async function executeBulkImport(params: ExecuteBulkImportParams): Promis
     categories: (catRows as Category[] | null) ?? [],
     existingEntries: ((existingRows ?? []) as Partial<Entry>[]).map((e) => ({
       ...(e as Entry),
+      headword: typeof e.headword === 'string' ? e.headword : null,
+      needsTranscription: Boolean((e as {needs_transcription?: boolean}).needs_transcription),
       senses: [],
       audio_recordings: [],
       forms: [],

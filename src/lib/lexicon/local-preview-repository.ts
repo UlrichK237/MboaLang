@@ -3,6 +3,7 @@ import type {
   ModerateAudioInput,
   ModerateEntryInput,
   SearchEntriesOptions,
+  TranscribeEntryInput,
 } from './repository';
 import type {
   AdminDashboardStats,
@@ -12,11 +13,13 @@ import type {
   CreateCategoryInput,
   CreateEntryInput,
   CreateLanguageInput,
+  CreateLanguagePromptInput,
   Entry,
   GlobalRole,
   Language,
   LanguageMember,
   LanguageMemberRole,
+  LanguagePrompt,
   Review,
   UpdateCategoryInput,
   UpdateLanguageInput,
@@ -26,6 +29,7 @@ import {
   audioUploadMetadataSchema,
   createCategorySchema,
   createEntrySchema,
+  createLanguagePromptSchema,
   createLanguageSchema,
   slugifyCategoryName,
   updateCategorySchema,
@@ -66,6 +70,7 @@ const INITIAL_EXAMPLE_ENTRIES: Entry[] = [
     language_id: 'lang-exemple-1',
     headword: normalizeNFC('[EXEMPLE] mot-1'),
     headword_folded: foldForSearch('[EXEMPLE] mot-1'),
+    needsTranscription: false,
     ipa: null,
     tone_notes: '[EXEMPLE] note tonale fictive',
     entry_type: 'word',
@@ -120,6 +125,7 @@ const INITIAL_EXAMPLE_ENTRIES: Entry[] = [
     language_id: 'lang-exemple-1',
     headword: normalizeNFC('[EXEMPLE] proposition-1'),
     headword_folded: foldForSearch('[EXEMPLE] proposition-1'),
+    needsTranscription: false,
     ipa: null,
     tone_notes: '[EXEMPLE] à relire par un modérateur',
     entry_type: 'word',
@@ -197,6 +203,7 @@ export class LocalPreviewRepository implements LexiconRepository {
   private languages: Language[];
   private categories: Category[];
   private entries: Entry[];
+  private prompts: LanguagePrompt[] = [];
   private reviews: Review[] = [];
   private actor: PreviewActor = {
     userId: 'local-preview-user',
@@ -362,7 +369,9 @@ export class LocalPreviewRepository implements LexiconRepository {
     if (parsed.search_folding !== undefined) {
       for (const entry of this.entries) {
         if (entry.language_id !== id) continue;
-        entry.headword_folded = foldForSearch(entry.headword, nextFolding);
+        entry.headword_folded = entry.headword
+          ? foldForSearch(entry.headword, nextFolding)
+          : '';
         for (const sense of entry.senses) {
           for (const tr of sense.translations) {
             tr.text_folded = foldForSearch(tr.text, nextFolding);
@@ -453,6 +462,77 @@ export class LocalPreviewRepository implements LexiconRepository {
         entry.category_id = null;
       }
     }
+    for (const prompt of this.prompts) {
+      if (prompt.category_id === id) {
+        prompt.category_id = null;
+      }
+    }
+  }
+
+  private canManageLanguagePrompts(languageId: string): boolean {
+    if (!this.actor.userId || this.actor.globalRole === 'visitor') {
+      return false;
+    }
+    if (this.actor.globalRole === 'admin') {
+      return true;
+    }
+    const members = this.membersByLanguage.get(languageId) ?? [];
+    return members.some(
+      (m) => m.user_id === this.actor.userId && m.role === 'steward',
+    );
+  }
+
+  async listLanguagePrompts(languageId: string): Promise<LanguagePrompt[]> {
+    if (!this.actor.userId || this.actor.globalRole === 'visitor') {
+      throw new Error('Connexion requise pour consulter les invites.');
+    }
+    return structuredClone(
+      this.prompts
+        .filter((p) => p.language_id === languageId)
+        .sort((a, b) => a.position - b.position),
+    );
+  }
+
+  async importLanguagePrompts(
+    languageId: string,
+    rows: CreateLanguagePromptInput[],
+  ): Promise<LanguagePrompt[]> {
+    if (!this.canManageLanguagePrompts(languageId)) {
+      throw new Error(
+        'Droits insuffisants : seuls les responsables de la langue et les administrateurs peuvent importer des invites.',
+      );
+    }
+
+    const created: LanguagePrompt[] = [];
+    const now = new Date().toISOString();
+    for (const raw of rows) {
+      const parsed = createLanguagePromptSchema.parse({
+        ...raw,
+        language_id: languageId,
+      });
+      const prompt: LanguagePrompt = {
+        id: `prompt-${crypto.randomUUID()}`,
+        language_id: parsed.language_id,
+        text_fr: parsed.text_fr,
+        text_en: parsed.text_en ?? null,
+        category_id: parsed.category_id ?? null,
+        position: parsed.position,
+        created_at: now,
+      };
+      this.prompts.push(prompt);
+      created.push(prompt);
+    }
+
+    return structuredClone(created);
+  }
+
+  async deleteLanguagePrompt(id: string): Promise<void> {
+    const target = this.prompts.find((p) => p.id === id);
+    if (!target) return;
+    if (!this.canManageLanguagePrompts(target.language_id)) {
+      throw new Error('Droits insuffisants pour supprimer cette invite.');
+    }
+    this.prompts = this.prompts.filter((p) => p.id !== id);
   }
 
   async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
@@ -535,13 +615,19 @@ export class LocalPreviewRepository implements LexiconRepository {
 
     const filtered = this.entries.filter((entry) => {
       if (entry.language_id !== options.languageId) return false;
-      if (!options.includeNonValidated && entry.status !== 'validated') {
+      if (
+        !options.includeNonValidated &&
+        (entry.status !== 'validated' ||
+          entry.needsTranscription ||
+          entry.headword === null)
+      ) {
         return false;
       }
       if (options.categoryId && entry.category_id !== options.categoryId) {
         return false;
       }
       if (options.letter) {
+        if (!entry.headword) return false;
         const first = foldForSearch(entry.headword.slice(0, 1), folding);
         if (first !== foldForSearch(options.letter, folding)) return false;
       }
@@ -552,7 +638,9 @@ export class LocalPreviewRepository implements LexiconRepository {
     return structuredClone(
       options.query
         ? rankAndFilterEntries(filtered, options.query, folding)
-        : filtered.sort((a, b) => a.headword.localeCompare(b.headword)),
+        : filtered.sort((a, b) =>
+            (a.headword ?? '').localeCompare(b.headword ?? ''),
+          ),
     );
   }
 
@@ -564,6 +652,12 @@ export class LocalPreviewRepository implements LexiconRepository {
   async createEntry(input: CreateEntryInput): Promise<Entry> {
     const parsed = createEntrySchema.parse(input);
     const lang = this.languages.find((l) => l.id === parsed.language_id);
+    if (
+      parsed.status === 'validated' &&
+      (parsed.needsTranscription || parsed.headword === null)
+    ) {
+      throw new Error('Impossible de publier une entrée sans mot écrit.');
+    }
     if (
       parsed.status === 'validated' &&
       this.actor.globalRole !== 'admin' &&
@@ -581,7 +675,10 @@ export class LocalPreviewRepository implements LexiconRepository {
       id: entryId,
       language_id: parsed.language_id,
       headword: parsed.headword,
-      headword_folded: foldForSearch(parsed.headword, folding),
+      headword_folded: parsed.headword
+        ? foldForSearch(parsed.headword, folding)
+        : '',
+      needsTranscription: parsed.needsTranscription,
       ipa: parsed.ipa ?? null,
       tone_notes: parsed.tone_notes ?? null,
       entry_type: parsed.entry_type,
@@ -625,6 +722,10 @@ export class LocalPreviewRepository implements LexiconRepository {
 
     this.entries.unshift(entry);
     return structuredClone(entry);
+  }
+
+  async deleteEntry(id: string): Promise<void> {
+    this.entries = this.entries.filter((e) => e.id !== id);
   }
 
   async attachAudio(input: AttachAudioInput): Promise<AudioRecording> {
@@ -686,6 +787,12 @@ export class LocalPreviewRepository implements LexiconRepository {
     if (!target) {
       throw new Error('Entrée introuvable.');
     }
+    if (
+      input.decision === 'approved' &&
+      (target.needsTranscription || target.headword === null)
+    ) {
+      throw new Error('Impossible de publier une entrée sans mot écrit.');
+    }
 
     target.status = input.decision === 'approved' ? 'validated' : 'rejected';
     target.validated_by =
@@ -736,6 +843,64 @@ export class LocalPreviewRepository implements LexiconRepository {
     }
 
     throw new Error('Enregistrement audio introuvable.');
+  }
+
+  async transcribeEntry(input: TranscribeEntryInput): Promise<Entry> {
+    const normalizedHeadword = normalizeNFC(input.headword ?? '');
+    if (!normalizedHeadword) {
+      throw new Error('L’écriture du mot est requise.');
+    }
+
+    const target = this.entries.find((e) => e.id === input.entryId);
+    if (!target) {
+      throw new Error('Entrée introuvable.');
+    }
+    if (target.audio_recordings.length === 0) {
+      throw new Error(
+        'Au moins un enregistrement audio est requis pour transcrire cette entrée.',
+      );
+    }
+
+    const reviewComment = input.comment?.trim() || 'Transcription et validation';
+    for (const rec of target.audio_recordings) {
+      if (rec.status === 'pending') {
+        await this.moderateAudio({
+          audioId: rec.id,
+          decision: 'approved',
+          comment: reviewComment,
+        });
+      }
+    }
+
+    const lang = this.languages.find((l) => l.id === target.language_id);
+    const folding = lang?.search_folding ?? {};
+
+    target.headword = normalizedHeadword;
+    target.headword_folded = foldForSearch(normalizedHeadword, folding);
+    target.needsTranscription = false;
+    target.status = 'validated';
+    target.validated_by = 'local-preview-moderator';
+    if (input.toneNotes !== undefined) {
+      target.tone_notes = input.toneNotes?.trim()
+        ? normalizeNFC(input.toneNotes)
+        : null;
+    }
+    if (input.ipa !== undefined) {
+      target.ipa = input.ipa?.trim() ? normalizeNFC(input.ipa) : null;
+    }
+    target.updated_at = new Date().toISOString();
+
+    this.reviews.unshift({
+      id: `rev-${crypto.randomUUID()}`,
+      target_type: 'entry',
+      target_id: target.id,
+      reviewer_id: 'local-preview-moderator',
+      decision: 'approved',
+      comment: reviewComment,
+      created_at: new Date().toISOString(),
+    });
+
+    return structuredClone(target);
   }
 
   async getAdminStats(languageId?: string): Promise<AdminDashboardStats> {

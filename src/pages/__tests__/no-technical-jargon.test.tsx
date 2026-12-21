@@ -19,6 +19,7 @@ import {LegalPage} from '@/src/pages/LegalPage';
 import {MyAccountPage} from '@/src/pages/MyAccountPage';
 import {NotFoundPage} from '@/src/pages/NotFoundPage';
 import {ResetPasswordPage} from '@/src/pages/ResetPasswordPage';
+import {SayItPage} from '@/src/pages/SayItPage';
 
 const FORBIDDEN_TECHNICAL_TERMS: Array<{label: string; pattern: RegExp}> = [
   {label: 'VITE_*', pattern: /\bVITE_[A-Z0-9_]*/},
@@ -139,6 +140,14 @@ describe('Jalon T1 · Absence de vocabulaire technique sur les écrans publics e
         node: (
           <MemoryRouter initialEntries={['/contribuer']}>
             <ContributePage />
+          </MemoryRouter>
+        ),
+      },
+      {
+        name: 'SayItPage',
+        node: (
+          <MemoryRouter initialEntries={['/dis-le']}>
+            <SayItPage />
           </MemoryRouter>
         ),
       },

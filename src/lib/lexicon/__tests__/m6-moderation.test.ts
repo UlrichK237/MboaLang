@@ -3,6 +3,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {
   executeAudioModeration,
   executeEntryModeration,
+  executeEntryTranscription,
   executeGlobalRoleUpdate,
 } from '@/server/moderation';
 import {LocalPreviewRepository} from '@/src/lib/lexicon/local-preview-repository';
@@ -207,5 +208,156 @@ describe('M6 · Modération, promotion audio et administration', () => {
       body: {target_user_id: 'u-target', global_role: 'moderator'},
     });
     expect(thirdPartyRoleUpdate.statusCode).toBe(200);
+  });
+
+  it('executeEntryTranscription met à jour entrée + promeut audio + écrit les revues avec contrôle RBAC', async () => {
+    const uploadedPaths: string[] = [];
+    const insertedReviews: Array<Record<string, unknown>> = [];
+    const updatedEntries: Array<Record<string, unknown>> = [];
+
+    const mockUserClient = {
+      from(table: string) {
+        return {
+          select() {
+            return {
+              eq() {
+                if (table === 'audio_recordings') {
+                  const listRes = Promise.resolve({
+                    data: [
+                      {
+                        id: 'aud-t1',
+                        entry_id: 'ent-t1',
+                        bucket_name: 'audio-pending',
+                        storage_path: 'lang-1/ent-t1/clip.webm',
+                        mime_type: 'audio/webm',
+                        status: 'pending',
+                      },
+                    ],
+                    error: null,
+                  });
+                  return Object.assign(listRes, {
+                    maybeSingle: async () => ({
+                      data: {
+                        id: 'aud-t1',
+                        entry_id: 'ent-t1',
+                        bucket_name: 'audio-pending',
+                        storage_path: 'lang-1/ent-t1/clip.webm',
+                        mime_type: 'audio/webm',
+                        status: 'pending',
+                      },
+                      error: null,
+                    }),
+                  });
+                }
+                return {
+                  maybeSingle: async () => ({
+                    data: {
+                      id: 'ent-t1',
+                      language_id: 'lang-1',
+                      status: 'pending',
+                      needs_transcription: true,
+                    },
+                    error: null,
+                  }),
+                };
+              },
+            };
+          },
+          update(payload: Record<string, unknown>) {
+            if (table === 'entries') {
+              updatedEntries.push(payload);
+            }
+            return {
+              eq() {
+                return {
+                  select() {
+                    return {
+                      single: async () => ({
+                        data: {
+                          id: table === 'entries' ? 'ent-t1' : 'aud-t1',
+                          ...payload,
+                        },
+                        error: null,
+                      }),
+                    };
+                  },
+                };
+              },
+            };
+          },
+          insert(payload: Record<string, unknown>) {
+            insertedReviews.push(payload);
+            return {
+              select() {
+                return {
+                  single: async () => ({data: payload, error: null}),
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as SupabaseClient;
+
+    const mockServiceClient = {
+      storage: {
+        from(bucket: string) {
+          return {
+            download: async () => ({
+              data: new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])]),
+              error: null,
+            }),
+            upload: async (path: string) => {
+              uploadedPaths.push(`${bucket}/${path}`);
+              return {error: null};
+            },
+            remove: async () => ({error: null}),
+          };
+        },
+      },
+    } as unknown as SupabaseClient;
+
+    // Refusé pour un contributeur sans rôle sur la langue
+    const denied = await executeEntryTranscription({
+      userClient: mockUserClient,
+      serviceClientFactory: () => mockServiceClient,
+      actorId: 'u-contrib',
+      roleCtx: {userId: 'u-contrib', globalRole: 'contributor', memberships: []},
+      body: {entry_id: 'ent-t1', headword: 'mbɔ́'},
+    });
+    expect(denied.statusCode).toBe(403);
+
+    // Autorisé pour un responsable (steward) de la langue
+    const ok = await executeEntryTranscription({
+      userClient: mockUserClient,
+      serviceClientFactory: () => mockServiceClient,
+      actorId: 'u-steward',
+      roleCtx: {
+        userId: 'u-steward',
+        globalRole: 'contributor',
+        memberships: [{language_id: 'lang-1', role: 'steward'}],
+      },
+      body: {
+        entry_id: 'ent-t1',
+        headword: 'mbɔ́',
+        tone_notes: 'ton haut',
+        ipa: 'mbɔ́',
+      },
+    });
+
+    expect(ok.statusCode).toBe(200);
+    expect(uploadedPaths).toEqual(['audio-validated/lang-1/ent-t1/clip.webm']);
+    expect(updatedEntries[0]).toEqual(
+      expect.objectContaining({
+        headword: 'mbɔ́',
+        needs_transcription: false,
+        status: 'validated',
+        validated_by: 'u-steward',
+        tone_notes: 'ton haut',
+        ipa: 'mbɔ́',
+      }),
+    );
+    expect(insertedReviews.some((r) => r.target_type === 'audio' && r.decision === 'approved')).toBe(true);
+    expect(insertedReviews.some((r) => r.target_type === 'entry' && r.decision === 'approved')).toBe(true);
   });
 });

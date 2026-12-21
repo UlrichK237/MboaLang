@@ -4,6 +4,7 @@ import type {
   ModerateAudioInput,
   ModerateEntryInput,
   SearchEntriesOptions,
+  TranscribeEntryInput,
 } from './repository';
 import type {
   AdminDashboardStats,
@@ -12,11 +13,13 @@ import type {
   CreateCategoryInput,
   CreateEntryInput,
   CreateLanguageInput,
+  CreateLanguagePromptInput,
   Entry,
   ImportBatchSummary,
   Language,
   LanguageMember,
   LanguageMemberRole,
+  LanguagePrompt,
   Review,
   UpdateCategoryInput,
   UpdateLanguageInput,
@@ -29,6 +32,7 @@ import {
 import {
   createCategorySchema,
   createEntrySchema,
+  createLanguagePromptSchema,
   createLanguageSchema,
   slugifyCategoryName,
   updateCategorySchema,
@@ -36,7 +40,7 @@ import {
 } from './validation';
 
 const ENTRY_SELECT = `
-  id, language_id, headword, headword_folded, ipa, tone_notes,
+  id, language_id, headword, headword_folded, needs_transcription, ipa, tone_notes,
   entry_type, category_id, variant, forms, notes, source, status,
   created_by, validated_by, created_at, updated_at,
   senses (
@@ -51,6 +55,21 @@ const ENTRY_SELECT = `
     status, created_by, created_at
   )
 `;
+
+function normalizeEntryRow(raw: Record<string, unknown>): Entry {
+  const {needs_transcription, senses, forms, audio_recordings, ...rest} = raw;
+  const typedSenses = Array.isArray(senses) ? (senses as Entry['senses']) : [];
+  return {
+    ...(rest as Omit<Entry, 'needsTranscription' | 'senses' | 'forms' | 'audio_recordings' | 'headword'>),
+    headword: typeof rest.headword === 'string' ? rest.headword : null,
+    needsTranscription: Boolean(needs_transcription),
+    forms: Array.isArray(forms) ? (forms as Entry['forms']) : [],
+    senses: [...typedSenses].sort((a, b) => a.position - b.position),
+    audio_recordings: Array.isArray(audio_recordings)
+      ? (audio_recordings as Entry['audio_recordings'])
+      : [],
+  };
+}
 
 const LANGUAGE_SELECT =
   'id, code, name, native_name, country, region, description, special_chars, search_folding, license, status, created_by';
@@ -310,6 +329,73 @@ export class SupabaseLexiconRepository implements LexiconRepository {
     }
   }
 
+  async listLanguagePrompts(languageId: string): Promise<LanguagePrompt[]> {
+    const {data, error} = await this.client
+      .from('language_prompts')
+      .select('id, language_id, text_fr, text_en, category_id, position, created_at')
+      .eq('language_id', languageId)
+      .order('position', {ascending: true})
+      .order('created_at', {ascending: true});
+
+    if (error) {
+      if (error.code === '42501') {
+        throw new Error('Connexion requise pour consulter les invites.');
+      }
+      throw new Error('Impossible de charger les invites de cette langue.');
+    }
+    return (data ?? []) as LanguagePrompt[];
+  }
+
+  async importLanguagePrompts(
+    languageId: string,
+    rows: CreateLanguagePromptInput[],
+  ): Promise<LanguagePrompt[]> {
+    const payload = rows.map((row) => {
+      const parsed = createLanguagePromptSchema.parse({
+        ...row,
+        language_id: languageId,
+      });
+      assertNoExampleDataInProduction(parsed, 'supabase');
+      return {
+        language_id: parsed.language_id,
+        text_fr: parsed.text_fr,
+        text_en: parsed.text_en ?? null,
+        category_id: parsed.category_id ?? null,
+        position: parsed.position,
+      };
+    });
+
+    if (payload.length === 0) return [];
+
+    const {data, error} = await this.client
+      .from('language_prompts')
+      .insert(payload)
+      .select('id, language_id, text_fr, text_en, category_id, position, created_at');
+
+    if (error) {
+      if (error.code === '42501') {
+        throw new Error(
+          'Droits insuffisants pour importer des invites dans cette langue.',
+        );
+      }
+      throw new Error(error.message || 'Impossible d’importer les invites.');
+    }
+    return (data ?? []) as LanguagePrompt[];
+  }
+
+  async deleteLanguagePrompt(id: string): Promise<void> {
+    const {error} = await this.client
+      .from('language_prompts')
+      .delete()
+      .eq('id', id);
+    if (error) {
+      if (error.code === '42501') {
+        throw new Error('Droits insuffisants pour supprimer cette invite.');
+      }
+      throw new Error(error.message || 'Impossible de supprimer cette invite.');
+    }
+  }
+
   async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
     const {data, error} = await this.client.rpc('list_language_members', {
       p_language_id: languageId,
@@ -408,17 +494,14 @@ export class SupabaseLexiconRepository implements LexiconRepository {
           .select(ENTRY_SELECT)
           .in('id', orderedIds);
         if (!fullErr && Array.isArray(fullRows)) {
-          const map = new Map(
-            (fullRows as Entry[]).map((e) => [
-              e.id,
-              {
-                ...e,
-                senses: [...(e.senses ?? [])].sort(
-                  (a, b) => a.position - b.position,
-                ),
-              },
-            ]),
-          );
+          const normalizedRows = (fullRows as Array<Record<string, unknown>>)
+            .map(normalizeEntryRow)
+            .filter(
+              (e) =>
+                options.includeNonValidated ||
+                (!e.needsTranscription && e.headword !== null),
+            );
+          const map = new Map(normalizedRows.map((e) => [e.id, e]));
           return orderedIds
             .map((id) => map.get(id))
             .filter((e): e is Entry => Boolean(e));
@@ -432,21 +515,25 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       .eq('language_id', options.languageId);
 
     if (!options.includeNonValidated) {
-      query = query.eq('status', 'validated');
+      query = query
+        .eq('status', 'validated')
+        .eq('needs_transcription', false)
+        .not('headword', 'is', null);
     }
     if (options.categoryId) {
       query = query.eq('category_id', options.categoryId);
     }
 
-    const {data, error} = await query.order('headword', {ascending: true}).limit(100);
+    const {data, error} = await query
+      .order('headword', {ascending: true, nullsFirst: false})
+      .limit(options.includeNonValidated ? 500 : 100);
     if (error) {
       throw new Error('Erreur lors de la recherche dans le dictionnaire.');
     }
 
-    const entries = ((data ?? []) as Entry[]).map((entry) => ({
-      ...entry,
-      senses: [...(entry.senses ?? [])].sort((a, b) => a.position - b.position),
-    }));
+    const entries = ((data ?? []) as Array<Record<string, unknown>>).map(
+      normalizeEntryRow,
+    );
 
     const qRaw = options.query ? normalizeNFC(options.query) : '';
     if (!qRaw && !options.letter) {
@@ -463,8 +550,9 @@ export class SupabaseLexiconRepository implements LexiconRepository {
     const byLetter = options.letter
       ? entries.filter(
           (entry) =>
-            foldForSearch(entry.headword.slice(0, 1), folding) ===
-            foldForSearch(options.letter!, folding),
+            Boolean(entry.headword) &&
+            foldForSearch(entry.headword!.slice(0, 1), folding) ===
+              foldForSearch(options.letter!, folding),
         )
       : entries;
 
@@ -484,7 +572,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
     if (error) {
       throw new Error('Impossible de charger l’entrée.');
     }
-    return (data as Entry | null) ?? null;
+    return data ? normalizeEntryRow(data as Record<string, unknown>) : null;
   }
 
   async createEntry(input: CreateEntryInput): Promise<Entry> {
@@ -504,6 +592,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       .insert({
         language_id: parsed.language_id,
         headword: parsed.headword,
+        needs_transcription: parsed.needsTranscription,
         ipa: parsed.ipa ?? null,
         tone_notes: parsed.tone_notes ?? null,
         entry_type: parsed.entry_type,
@@ -572,6 +661,13 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       throw new Error('Entrée créée introuvable après insertion.');
     }
     return created;
+  }
+
+  async deleteEntry(id: string): Promise<void> {
+    const {error} = await this.client.from('entries').delete().eq('id', id);
+    if (error) {
+      throw new Error('Impossible de supprimer l’entrée.');
+    }
   }
 
   async attachAudio(
@@ -645,13 +741,16 @@ export class SupabaseLexiconRepository implements LexiconRepository {
         comment: input.comment,
       }),
     });
-    const body = (await res.json()) as {error?: string; entry?: Entry};
+    const body = (await res.json()) as {
+      error?: string;
+      entry?: Record<string, unknown>;
+    };
     if (!res.ok || !body.entry) {
       throw new Error(body.error ?? 'Échec de modération de l’entrée.');
     }
 
     const full = await this.getEntryById(input.entryId);
-    return full ?? body.entry;
+    return full ?? normalizeEntryRow(body.entry);
   }
 
   async moderateAudio(input: ModerateAudioInput): Promise<AudioRecording> {
@@ -683,6 +782,43 @@ export class SupabaseLexiconRepository implements LexiconRepository {
       throw new Error(body.error ?? 'Échec de modération audio.');
     }
     return body.recording;
+  }
+
+  async transcribeEntry(input: TranscribeEntryInput): Promise<Entry> {
+    const {
+      data: {session},
+    } = await this.client.auth.getSession();
+    const token = input.accessToken ?? session?.access_token;
+    if (!token) {
+      throw new Error('Authentification requise pour transcrire et valider.');
+    }
+
+    const res = await fetch('/api/moderation/transcribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        entry_id: input.entryId,
+        headword: input.headword,
+        tone_notes: input.toneNotes ?? null,
+        ipa: input.ipa ?? null,
+        comment: input.comment,
+      }),
+    });
+    const body = (await res.json()) as {
+      error?: string;
+      entry?: Record<string, unknown>;
+    };
+    if (!res.ok || !body.entry) {
+      throw new Error(
+        body.error ?? 'Échec de transcription et validation de l’entrée.',
+      );
+    }
+
+    const full = await this.getEntryById(input.entryId);
+    return full ?? normalizeEntryRow(body.entry);
   }
 
   async getAdminStats(languageId?: string): Promise<AdminDashboardStats> {

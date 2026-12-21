@@ -75,6 +75,11 @@ const ResetPasswordPage = lazy(() =>
     default: m.ResetPasswordPage,
   })),
 );
+const SayItPage = lazy(() =>
+  import('@/src/pages/SayItPage').then((m) => ({
+    default: m.SayItPage,
+  })),
+);
 const TypoTestPage = lazy(() =>
   import('@/src/pages/TypoTestPage').then((m) => ({default: m.TypoTestPage})),
 );
@@ -111,6 +116,7 @@ export default function App({
                   <Route path="/dictionnaire" element={<DictionaryPage />} />
                   <Route path="/entry/:id" element={<EntryDetailPage />} />
                   <Route path="/contribuer" element={<ContributePage />} />
+                  <Route path="/dis-le" element={<SayItPage />} />
                   <Route
                     path="/langues/proposer"
                     element={<ProposeLanguagePage />}

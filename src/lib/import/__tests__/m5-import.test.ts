@@ -98,6 +98,7 @@ describe('M5 · Import en masse CSV/XLSX', () => {
         language_id: 'lang-1',
         headword: 'ɛlɔ',
         headword_folded: 'elo',
+        needsTranscription: false,
         ipa: null,
         tone_notes: null,
         entry_type: 'word',

@@ -63,6 +63,7 @@ function makeEntry(
     id,
     language_id: languageId,
     headword,
+    needsTranscription: false,
     ipa: null,
     tone_notes: null,
     entry_type: 'word',
@@ -145,6 +146,11 @@ function makeFakeRepo(
       throw new Error('not used');
     },
     countCategoryEntries: async () => 0,
+    listLanguagePrompts: async () => [],
+    importLanguagePrompts: async () => [],
+    deleteLanguagePrompt: async () => {
+      throw new Error('not used');
+    },
     listLanguageMembers: async () => [],
     addLanguageMemberByEmail: async () => {
       throw new Error('not used');
@@ -161,6 +167,9 @@ function makeFakeRepo(
     createEntry: async () => {
       throw new Error('not used');
     },
+    deleteEntry: async () => {
+      throw new Error('not used');
+    },
     attachAudio: async () => {
       throw new Error('not used');
     },
@@ -168,6 +177,9 @@ function makeFakeRepo(
       throw new Error('not used');
     },
     moderateAudio: async () => {
+      throw new Error('not used');
+    },
+    transcribeEntry: async () => {
       throw new Error('not used');
     },
     getAdminStats: async () => ({

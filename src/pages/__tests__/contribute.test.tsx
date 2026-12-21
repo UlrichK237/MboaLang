@@ -78,8 +78,31 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     expect(container.querySelector('#contrib-type')).toBeNull();
     expect(container.querySelector('#contrib-cat')).toBeNull();
 
-    // 3 éléments essentiels présents
-    expect(container.querySelector('#contrib-headword')).not.toBeNull();
+    // Bouton micro rond (64 px min) en premier, avant le champ du mot écrit facultatif
+    const micBtn = container.querySelector(
+      '[data-testid="voice-record-circle-btn"]',
+    ) as HTMLButtonElement | null;
+    const headwordInput = container.querySelector(
+      '#contrib-headword',
+    ) as HTMLInputElement | null;
+    expect(micBtn).not.toBeNull();
+    expect(micBtn?.className).toContain('rounded-full');
+    expect(micBtn?.className).toContain('min-h-[64px]');
+    expect(headwordInput).not.toBeNull();
+    expect(headwordInput?.required).toBe(false);
+    expect(container.textContent).toContain(
+      "Si tu sais l'écrire, écris-le ici",
+    );
+    expect(
+      Boolean(
+        micBtn &&
+          headwordInput &&
+          micBtn.compareDocumentPosition(headwordInput) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+
+    // Éléments essentiels présents
     expect(container.textContent).toContain('Le mot en ');
     expect(container.textContent).toContain('Lettres');
     expect(container.textContent).toContain('Tons');
@@ -93,12 +116,6 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     expect(container.querySelector('#contrib-tr-fr')).not.toBeNull();
     expect(container.textContent).toContain('Ce que ça veut dire en français');
     expect(container.textContent).toContain('Dire le mot à voix haute');
-    const micBtn = container.querySelector(
-      '[data-testid="voice-record-circle-btn"]',
-    ) as HTMLButtonElement | null;
-    expect(micBtn).not.toBeNull();
-    expect(micBtn?.className).toContain('rounded-full');
-    expect(micBtn?.className).toContain('min-h-[64px]');
     const submitBtn = container.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement | null;
@@ -170,8 +187,21 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     ) as HTMLInputElement;
     const form = container.querySelector('form') as HTMLFormElement;
 
-    // Envoi bloqué si seulement 1 champ rempli
+    // Envoi bloqué si ni voix ni mot écrit avec sens en français seul
     await act(async () => {
+      setNativeInputValue(frInput, '[EXEMPLE] eau pure');
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'Enregistrez votre voix ou écrivez le mot',
+    );
+
+    // Envoi bloqué si le sens en français manque
+    await act(async () => {
+      setNativeInputValue(frInput, '');
       setNativeInputValue(headwordInput, '[EXEMPLE] mbo');
     });
     await act(async () => {
@@ -179,7 +209,7 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     });
     expect(createSpy).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'Veuillez écrire le mot et ce qu’il veut dire en français.',
+      'français',
     );
 
     // Envoi réussi avec uniquement le mot et la traduction française
@@ -286,6 +316,11 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
         throw new Error('not used');
       },
       countCategoryEntries: async () => 0,
+      listLanguagePrompts: async () => [],
+      importLanguagePrompts: async () => [],
+      deleteLanguagePrompt: async () => {
+        throw new Error('not used');
+      },
       listLanguageMembers: async () => [],
       addLanguageMemberByEmail: async () => {
         throw new Error('not used');
@@ -301,6 +336,9 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
       createEntry: async () => {
         throw new Error('not used');
       },
+      deleteEntry: async () => {
+        throw new Error('not used');
+      },
       attachAudio: async () => {
         throw new Error('not used');
       },
@@ -308,6 +346,9 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
         throw new Error('not used');
       },
       moderateAudio: async () => {
+        throw new Error('not used');
+      },
+      transcribeEntry: async () => {
         throw new Error('not used');
       },
       getAdminStats: async () => {
@@ -348,5 +389,218 @@ describe('Jalon U1 · Formulaire public simplifié (ContributePage)', () => {
     ) as HTMLSelectElement | null;
     expect(langSelect).not.toBeNull();
     expect(langSelect?.options.length).toBe(2);
+  });
+
+  it('permet un envoi vocal sans mot écrit (headword null, needsTranscription true) et affiche le message VO1', async () => {
+    const repo = lexiconModule.getLexiconRepository();
+    const createSpy = vi.spyOn(repo, 'createEntry');
+    const attachSpy = vi.spyOn(repo, 'attachAudio');
+
+    const fakeTrack = {stop: vi.fn()};
+    const fakeStream = {getTracks: () => [fakeTrack]};
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+      },
+    });
+
+    class FakeMediaRecorder {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      ondataavailable: ((ev: {data: Blob}) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice-bytes'], {type: 'audio/webm'}),
+        });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-audio');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter>
+              <ContributorHarness />
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    // 1. Démarrer puis arrêter l'enregistrement vocal
+    const recordBtn = container.querySelector(
+      '[data-testid="voice-record-circle-btn"]',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      recordBtn.click();
+    });
+    await flushEffects();
+
+    const stopBtn = container.querySelector(
+      '[data-testid="voice-stop-circle-btn"]',
+    ) as HTMLButtonElement;
+    expect(stopBtn).not.toBeNull();
+    await act(async () => {
+      stopBtn.click();
+    });
+    await flushEffects();
+
+    // 2. Cocher le consentement et remplir uniquement le sens en français
+    const consentCheckbox = container.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
+    expect(consentCheckbox).not.toBeNull();
+    await act(async () => {
+      consentCheckbox.click();
+    });
+    const frInput = container.querySelector(
+      '#contrib-tr-fr',
+    ) as HTMLInputElement;
+    await act(async () => {
+      setNativeInputValue(frInput, '[EXEMPLE] bonjour vocal');
+    });
+    await flushEffects();
+
+    // 3. Envoyer sans remplir le mot écrit
+    const form = container.querySelector('form') as HTMLFormElement;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    await flushEffects();
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headword: null,
+        needsTranscription: true,
+        status: 'pending',
+      }),
+    );
+    expect(attachSpy).toHaveBeenCalledTimes(1);
+    const createdEntry = await createSpy.mock.results[0]?.value;
+    expect(attachSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entry_id: createdEntry.id,
+        consent_given: true,
+      }),
+    );
+
+    expect(container.textContent).toContain(
+      "Merci ! Ton mot est enregistré, l'équipe l'écrira avant de le publier.",
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it("supprime l'entrée créée si l'envoi audio échoue afin de ne laisser aucune entrée vocale sans audio", async () => {
+    const repo = lexiconModule.getLexiconRepository();
+    const createSpy = vi.spyOn(repo, 'createEntry');
+    const attachSpy = vi
+      .spyOn(repo, 'attachAudio')
+      .mockRejectedValue(new Error('Échec /api/audio/upload simulé'));
+    const deleteSpy = vi.spyOn(repo, 'deleteEntry');
+
+    const fakeTrack = {stop: vi.fn()};
+    const fakeStream = {getTracks: () => [fakeTrack]};
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+      },
+    });
+
+    class FakeMediaRecorder {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      ondataavailable: ((ev: {data: Blob}) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice-bytes'], {type: 'audio/webm'}),
+        });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-audio');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter>
+              <ContributorHarness />
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    const recordBtn = container.querySelector(
+      '[data-testid="voice-record-circle-btn"]',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      recordBtn.click();
+    });
+    await flushEffects();
+
+    const stopBtn = container.querySelector(
+      '[data-testid="voice-stop-circle-btn"]',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      stopBtn.click();
+    });
+    await flushEffects();
+
+    const consentCheckbox = container.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      consentCheckbox.click();
+    });
+    const frInput = container.querySelector(
+      '#contrib-tr-fr',
+    ) as HTMLInputElement;
+    await act(async () => {
+      setNativeInputValue(frInput, '[EXEMPLE] mot sans audio');
+    });
+    await flushEffects();
+
+    const form = container.querySelector('form') as HTMLFormElement;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    });
+    await flushEffects();
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(attachSpy).toHaveBeenCalledTimes(1);
+    const createdEntry = await createSpy.mock.results[0]?.value;
+    expect(deleteSpy).toHaveBeenCalledWith(createdEntry.id);
+    expect(await repo.getEntryById(createdEntry.id)).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'Échec /api/audio/upload simulé',
+    );
+    expect(container.textContent).not.toContain(
+      "Merci ! Ton mot est enregistré, l'équipe l'écrira avant de le publier.",
+    );
+
+    vi.unstubAllGlobals();
   });
 });

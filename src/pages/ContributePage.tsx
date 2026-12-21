@@ -46,6 +46,7 @@ export function ContributePage() {
   const [translationFr, setTranslationFr] = useState('');
   const [pendingAudio, setPendingAudio] =
     useState<PendingAudioAttachment | null>(null);
+  const [hasUnconsentedClip, setHasUnconsentedClip] = useState(false);
   const [audioResetToken, setAudioResetToken] = useState(0);
 
   // Détails facultatifs et guide repliés par défaut
@@ -70,7 +71,7 @@ export function ContributePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedState, setSubmittedState] = useState<
-    'synced' | 'offline' | null
+    'synced' | 'synced-voice' | 'offline' | null
   >(null);
 
   const submitEntry = useCallback(
@@ -90,7 +91,7 @@ export function ContributePage() {
     [repo, getAccessToken],
   );
 
-  const {enqueueAndTrySync} = useOutbox(submitEntry, submitAudio);
+  const {isOnline, enqueueAndTrySync} = useOutbox(submitEntry, submitAudio);
 
   useEffect(() => {
     let active = true;
@@ -139,11 +140,13 @@ export function ContributePage() {
 
   const duplicateCandidates = useMemo(
     () =>
-      findDuplicateCandidates(
-        headword,
-        existingEntries,
-        selectedLanguage?.search_folding ?? {},
-      ),
+      headword.trim()
+        ? findDuplicateCandidates(
+            headword,
+            existingEntries,
+            selectedLanguage?.search_folding ?? {},
+          )
+        : [],
     [headword, existingEntries, selectedLanguage],
   );
 
@@ -185,6 +188,7 @@ export function ContributePage() {
     setHeadword('');
     setTranslationFr('');
     setPendingAudio(null);
+    setHasUnconsentedClip(false);
     setAudioResetToken((prev) => prev + 1);
     setTranslationEn('');
     setPartOfSpeech('');
@@ -202,9 +206,6 @@ export function ContributePage() {
   const handleAddAnother = () => {
     setSubmittedState(null);
     resetForm();
-    window.requestAnimationFrame(() => {
-      headwordRef.current?.focus();
-    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -216,8 +217,28 @@ export function ContributePage() {
       return;
     }
 
-    if (!headword.trim() || !translationFr.trim()) {
+    if (hasUnconsentedClip && !pendingAudio) {
+      setErrorMsg(t.contribute.voiceConsentReminder);
+      return;
+    }
+
+    const trimmedHeadword = headword.trim();
+    const hasWrittenWord = trimmedHeadword.length > 0;
+    const hasVoice = Boolean(pendingAudio);
+    const hasFrenchMeaning = translationFr.trim().length > 0;
+
+    if (!hasWrittenWord && !hasVoice && !hasFrenchMeaning) {
       setErrorMsg(t.contribute.missingRequired);
+      return;
+    }
+
+    if (!hasWrittenWord && !hasVoice) {
+      setErrorMsg(t.contribute.missingVoiceOrWord);
+      return;
+    }
+
+    if (!hasFrenchMeaning) {
+      setErrorMsg(t.contribute.missingFrenchMeaning);
       return;
     }
 
@@ -244,9 +265,12 @@ export function ContributePage() {
       });
     }
 
+    const isVoiceOnly = !hasWrittenWord && hasVoice;
+
     const rawPayload: CreateEntryInput = {
       language_id: languageId,
-      headword: normalizeNFC(headword),
+      headword: hasWrittenWord ? normalizeNFC(trimmedHeadword) : null,
+      needsTranscription: !hasWrittenWord,
       ipa: ipa.trim() ? normalizeNFC(ipa) : null,
       tone_notes: toneNotes.trim() ? normalizeNFC(toneNotes) : null,
       entry_type: 'word',
@@ -285,21 +309,54 @@ export function ContributePage() {
 
     setIsSubmitting(true);
     try {
-      const outboxResult = await enqueueAndTrySync(
-        parsed.data,
-        pendingAudio ?? undefined,
-      );
-
-      if (outboxResult.status === 'error') {
-        setErrorMsg(
-          outboxResult.errorMessage ?? t.contribute.thankYouOffline,
+      if (!isOnline) {
+        const outboxResult = await enqueueAndTrySync(
+          parsed.data,
+          pendingAudio ?? undefined,
         );
+
+        if (outboxResult.status === 'error') {
+          setErrorMsg(
+            outboxResult.errorMessage ?? t.contribute.thankYouOffline,
+          );
+          return;
+        }
+
+        resetForm();
+        setSubmittedState('offline');
         return;
       }
 
+      const created = await submitEntry(parsed.data);
+      if (pendingAudio) {
+        try {
+          await submitAudio({
+            entry_id: created.id,
+            ...pendingAudio,
+          });
+        } catch (audioError) {
+          try {
+            await repo.deleteEntry(created.id);
+            setExistingEntries((prev) =>
+              prev.filter((item) => item.id !== created.id),
+            );
+          } catch {
+            // Préserve le message d'erreur de l'envoi audio
+          }
+          setErrorMsg(
+            audioError instanceof Error
+              ? audioError.message
+              : t.contribute.audioUploadFailed,
+          );
+          return;
+        }
+      }
+
       resetForm();
-      setSubmittedState(
-        outboxResult.status === 'synced' ? 'synced' : 'offline',
+      setSubmittedState(isVoiceOnly ? 'synced-voice' : 'synced');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : t.contribute.missingRequired,
       );
     } finally {
       setIsSubmitting(false);
@@ -351,7 +408,13 @@ export function ContributePage() {
                 <p>{t.contribute.guideStep2}</p>
                 <p>{t.contribute.guideStep3}</p>
               </div>
-              <div className="border-t border-border pt-4">
+              <div className="flex flex-col gap-2 border-t border-border pt-4">
+                <Link
+                  to="/dis-le"
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {t.nav.sayIt}
+                </Link>
                 <Link
                   to="/dictionnaire"
                   className="text-sm font-medium text-primary underline-offset-4 hover:underline"
@@ -377,9 +440,11 @@ export function ContributePage() {
                   {t.contribute.thankYouTitle}
                 </h2>
                 <p className="text-base leading-relaxed text-muted-foreground">
-                  {submittedState === 'synced'
-                    ? t.contribute.thankYouSynced
-                    : t.contribute.thankYouOffline}
+                  {submittedState === 'synced-voice'
+                    ? t.contribute.thankYouVoiceOnly
+                    : submittedState === 'synced'
+                      ? t.contribute.thankYouSynced
+                      : t.contribute.thankYouOffline}
                 </p>
               </div>
             </div>
@@ -448,18 +513,39 @@ export function ContributePage() {
             </div>
           )}
 
-              {/* 1. Le mot en [nom de la langue] + barre de caractères spéciaux juste dessous */}
+              {/* 1. Gros bouton micro "Dire le mot à voix haute" en premier */}
+              <AudioRecorderPanel
+                value={pendingAudio}
+                onChange={setPendingAudio}
+                onHasUnconsentedClipChange={setHasUnconsentedClip}
+                resetToken={audioResetToken}
+                allowDirectPublish={false}
+                mode="simple"
+              />
+
+              {/* 2. Le mot en [nom de la langue] (facultatif) + barre de caractères spéciaux juste dessous */}
               <div className="space-y-2.5">
-                <Label
-                  htmlFor="contrib-headword"
-                  className="text-base font-semibold text-foreground"
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <Label
+                    htmlFor="contrib-headword"
+                    className="text-base font-semibold text-foreground"
+                  >
+                    {t.contribute.wordInLanguage(selectedLanguage?.name)}
+                  </Label>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t.contribute.optionalWordBadge}
+                  </span>
+                </div>
+                <p
+                  id="contrib-headword-help"
+                  className="text-sm text-muted-foreground"
                 >
-                  {t.contribute.wordInLanguage(selectedLanguage?.name)} *
-                </Label>
+                  {t.contribute.wordOptionalHelper}
+                </p>
                 <Input
                   ref={headwordRef}
                   id="contrib-headword"
-                  required
+                  aria-describedby="contrib-headword-help"
                   value={headword}
                   onFocus={() => setActiveTarget('headword')}
                   onChange={(e) => setHeadword(e.target.value)}
@@ -476,6 +562,7 @@ export function ContributePage() {
                       {t.contribute.duplicateWarning(
                         duplicateCandidates
                           .map((d) => d.entry.headword)
+                          .filter((hw): hw is string => Boolean(hw))
                           .join(', '),
                       )}
                     </span>
@@ -490,7 +577,7 @@ export function ContributePage() {
                 )}
               </div>
 
-              {/* 2. Ce que ça veut dire en français */}
+              {/* 3. Ce que ça veut dire en français (obligatoire) */}
               <div className="space-y-2">
                 <Label
                   htmlFor="contrib-tr-fr"
@@ -507,15 +594,6 @@ export function ContributePage() {
                   placeholder={t.contribute.frenchMeaningPlaceholder}
                 />
               </div>
-
-              {/* 3. Gros bouton micro "Dire le mot à voix haute" (facultatif) */}
-              <AudioRecorderPanel
-                value={pendingAudio}
-                onChange={setPendingAudio}
-                resetToken={audioResetToken}
-                allowDirectPublish={false}
-                mode="simple"
-              />
 
               {/* Bloc repliable "Ajouter des détails (facultatif)", replié par défaut */}
               <div className="space-y-3 border-t border-border pt-4">
@@ -697,7 +775,13 @@ export function ContributePage() {
                 <p>{t.contribute.guideStep1}</p>
                 <p>{t.contribute.guideStep2}</p>
                 <p>{t.contribute.guideStep3}</p>
-                <div className="pt-2">
+                <div className="flex flex-wrap gap-4 pt-2">
+                  <Link
+                    to="/dis-le"
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t.nav.sayIt}
+                  </Link>
                   <Link
                     to="/dictionnaire"
                     className="text-sm font-medium text-primary underline-offset-4 hover:underline"

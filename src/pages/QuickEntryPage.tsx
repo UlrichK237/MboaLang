@@ -87,6 +87,7 @@ interface QuickEntryDraft {
   toneNotes: string;
   variant: string;
   notes: string;
+  recordFirstTranscribeLater: boolean;
   forms: FormDraft[];
   senses: SenseDraft[];
 }
@@ -123,6 +124,7 @@ function createEmptyDraft(
     toneNotes: '',
     variant: '',
     notes: '',
+    recordFirstTranscribeLater: false,
     forms: [],
     senses: [
       {
@@ -154,6 +156,7 @@ export function QuickEntryPage() {
   const [exportValidatedOnly, setExportValidatedOnly] = useState(true);
   const [pendingAudio, setPendingAudio] =
     useState<PendingAudioAttachment | null>(null);
+  const [hasUnconsentedAudioClip, setHasUnconsentedAudioClip] = useState(false);
   const [audioResetToken, setAudioResetToken] = useState(0);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [outboxDrawerOpen, setOutboxDrawerOpen] = useState(false);
@@ -199,6 +202,7 @@ export function QuickEntryPage() {
     kind: 'headword',
   });
   const headwordRef = useRef<HTMLInputElement | null>(null);
+  const frTranslationRef = useRef<HTMLInputElement | null>(null);
   const activeInputRef = useRef<HTMLInputElement | null>(null);
   const outboxTriggerRef = useRef<HTMLButtonElement | null>(null);
   const outboxCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -262,6 +266,7 @@ export function QuickEntryPage() {
       const hasInProgressText = Boolean(
         savedDraft &&
           (savedDraft.headword.trim() ||
+            savedDraft.recordFirstTranscribeLater ||
             savedDraft.senses.some(
               (s) => s.translation_fr.trim() || s.translation_en.trim(),
             )),
@@ -280,7 +285,13 @@ export function QuickEntryPage() {
           : '';
 
       if (hasInProgressText && savedDraft) {
-        setDraft({...savedDraft, languageId: effectiveLangId});
+        setDraft({
+          ...savedDraft,
+          languageId: effectiveLangId,
+          recordFirstTranscribeLater: Boolean(
+            savedDraft.recordFirstTranscribeLater,
+          ),
+        });
       } else {
         setDraft(createEmptyDraft(effectiveLangId, savedCategory));
       }
@@ -460,9 +471,36 @@ export function QuickEntryPage() {
         };
       });
 
+      if (draft.recordFirstTranscribeLater) {
+        if (hasUnconsentedAudioClip) {
+          setFormError(
+            'Cochez le consentement du locuteur pour joindre votre enregistrement audio.',
+          );
+          return;
+        }
+        if (!pendingAudio) {
+          setFormError(
+            'Enregistrez ou importez une voix pour pouvoir transcrire ce mot plus tard.',
+          );
+          return;
+        }
+        if (!draft.senses[0]?.translation_fr.trim()) {
+          setFormError('Indiquez le sens en français avant d’enregistrer.');
+          return;
+        }
+      } else if (hasUnconsentedAudioClip) {
+        setFormError(
+          'Cochez le consentement du locuteur pour joindre votre enregistrement audio.',
+        );
+        return;
+      }
+
       const candidate: CreateEntryInput = {
         language_id: draft.languageId,
-        headword: normalizeNFC(draft.headword),
+        headword: draft.recordFirstTranscribeLater
+          ? null
+          : normalizeNFC(draft.headword),
+        needsTranscription: draft.recordFirstTranscribeLater,
         ipa: draft.ipa.trim() ? normalizeNFC(draft.ipa) : null,
         tone_notes: draft.toneNotes.trim()
           ? normalizeNFC(draft.toneNotes)
@@ -478,7 +516,11 @@ export function QuickEntryPage() {
           })),
         notes: draft.notes.trim() ? normalizeNFC(draft.notes) : null,
         source: draft.source,
-        status: canDirectQuickEntry ? draft.targetStatus : 'pending',
+        status: draft.recordFirstTranscribeLater
+          ? 'pending'
+          : canDirectQuickEntry
+            ? draft.targetStatus
+            : 'pending',
         senses: sensesPayload,
       };
 
@@ -489,40 +531,72 @@ export function QuickEntryPage() {
         return;
       }
 
+      const audioToQueue: PendingAudioAttachment | null = pendingAudio
+        ? {
+            ...pendingAudio,
+            publish_directly: draft.recordFirstTranscribeLater
+              ? false
+              : pendingAudio.publish_directly,
+          }
+        : null;
+
       const outboxItem = await outbox.enqueueAndTrySync(
         check.data,
-        pendingAudio,
+        audioToQueue,
       );
       setSessionCount((prev) => prev + 1);
 
+      const entryLabel =
+        check.data.headword ??
+        (check.data.senses[0]?.translations[0]?.text
+          ? `${check.data.senses[0].translations[0].text} (à transcrire)`
+          : 'Mot vocal à transcrire');
+
       if (outboxItem.status === 'synced') {
         setStatusMessage(
-          `« ${check.data.headword} »${pendingAudio ? ' + audio' : ''} enregistré et confirmé par le serveur.`,
+          check.data.needsTranscription
+            ? `« ${entryLabel} » + audio enregistré et envoyé dans « À transcrire ».`
+            : `« ${entryLabel} »${audioToQueue ? ' + audio' : ''} enregistré et confirmé par le serveur.`,
         );
       } else if (outboxItem.status === 'error') {
         setStatusMessage(
-          `« ${check.data.headword} » conservé dans la file d’envoi (erreur de synchronisation : ${outboxItem.errorMessage ?? 'inconnue'}).`,
+          `« ${entryLabel} » conservé dans la file d’envoi (erreur de synchronisation : ${outboxItem.errorMessage ?? 'inconnue'}).`,
         );
       } else {
         setStatusMessage(
-          `« ${check.data.headword} »${pendingAudio ? ' + audio' : ''} mis en file hors-ligne (envoi automatique au retour du réseau).`,
+          check.data.needsTranscription
+            ? `« ${entryLabel} » + audio mis en file hors-ligne (envoi automatique vers « À transcrire » au retour du réseau).`
+            : `« ${entryLabel} »${audioToQueue ? ' + audio' : ''} mis en file hors-ligne (envoi automatique au retour du réseau).`,
         );
       }
 
-      // Conserve la langue, la dernière catégorie et le statut cible, remet à zéro pour le mot suivant
+      // Conserve la langue, la dernière catégorie, le statut cible et le mode vocal, remet à zéro pour le mot suivant
+      const keepVoiceFirst = draft.recordFirstTranscribeLater;
       setDraft((prev) => ({
         ...createEmptyDraft(prev.languageId, prev.categoryId),
         entryType: prev.entryType,
         source: prev.source,
         targetStatus: prev.targetStatus,
+        recordFirstTranscribeLater: prev.recordFirstTranscribeLater,
       }));
       setPendingAudio(null);
+      setHasUnconsentedAudioClip(false);
       setAudioResetToken((n) => n + 1);
       requestAnimationFrame(() => {
-        headwordRef.current?.focus();
+        if (keepVoiceFirst) {
+          frTranslationRef.current?.focus();
+        } else {
+          headwordRef.current?.focus();
+        }
       });
     },
-    [canDirectQuickEntry, draft, outbox, pendingAudio],
+    [
+      canDirectQuickEntry,
+      draft,
+      hasUnconsentedAudioClip,
+      outbox,
+      pendingAudio,
+    ],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -698,7 +772,9 @@ export function QuickEntryPage() {
                           className="flex items-center justify-between gap-2 py-1.5"
                         >
                           <span className="font-target truncate font-semibold text-foreground">
-                            {item.payload.headword}
+                            {item.payload.headword ??
+                              (item.payload.senses[0]?.translations[0]?.text ||
+                                'Mot vocal à transcrire')}
                           </span>
                           <span className="shrink-0 text-muted-foreground">
                             {item.status === 'synced'
@@ -730,10 +806,12 @@ export function QuickEntryPage() {
       >
         <div className="space-y-6">
           {/* Barre de caractères spéciaux pilotée par la langue */}
-          <SpecialCharBar
-            characters={selectedLanguage?.special_chars ?? []}
-            onInsert={handleInsertSpecialChar}
-          />
+          {(!draft.recordFirstTranscribeLater || showMoreFields) && (
+            <SpecialCharBar
+              characters={selectedLanguage?.special_chars ?? []}
+              onInsert={handleInsertSpecialChar}
+            />
+          )}
 
           {/* Formulaire unique */}
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
@@ -817,90 +895,171 @@ export function QuickEntryPage() {
                   data-testid="qe-status-pill"
                   className="inline-flex min-h-[36px] items-center rounded-md bg-muted px-3 text-xs font-medium text-foreground"
                 >
-                  Statut : {STATUS_DISPLAY[draft.targetStatus] ?? draft.targetStatus}
+                  Statut :{' '}
+                  {draft.recordFirstTranscribeLater
+                    ? 'À transcrire (en attente)'
+                    : (STATUS_DISPLAY[draft.targetStatus] ??
+                      draft.targetStatus)}
                 </span>
               </div>
             </div>
 
-            {/* 1. Mot dans la langue cible */}
-            <div className="space-y-1.5">
-              <Label htmlFor="qe-headword">Mot dans la langue cible *</Label>
-              <Input
-                id="qe-headword"
-                ref={(el) => {
-                  headwordRef.current = el;
-                  if (activeField.kind === 'headword' && el) {
-                    activeInputRef.current = el;
-                  }
-                }}
-                value={draft.headword}
-                onFocus={(e) => {
-                  activeInputRef.current = e.currentTarget;
-                  setActiveField({kind: 'headword'});
-                }}
-                onChange={(e) =>
-                  setDraft((prev) => ({...prev, headword: e.target.value}))
-                }
-                placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
-                className="font-target min-h-[48px] text-xl font-bold"
-              />
-
-              {/* Avertissement non bloquant en cas de doublon */}
-              {duplicates.length > 0 && (
-                <div
-                  role="status"
-                  className="mt-2 rounded-lg bg-amber-500/10 p-3 text-xs"
-                >
-                  <p className="font-medium text-foreground">
-                    Doublon potentiel détecté ({duplicates.length}) — vous
-                    pouvez tout de même enregistrer :
-                  </p>
-                  <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                    {duplicates.slice(0, 3).map((d) => (
-                      <li key={d.entry.id}>
-                        <span className="font-target font-bold text-foreground">
-                          {d.entry.headword}
-                        </span>{' '}
-                        ·{' '}
-                        {d.matchType === 'exact'
-                          ? 'correspondance exacte'
-                          : 'forme proche'}
-                        {d.entry.senses[0]?.translations[0]?.text
-                          ? ` · ${d.entry.senses[0].translations[0].text}`
-                          : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Traduction française essentielle */}
-            <div className="space-y-1.5">
-              <Label htmlFor="tr-fr-0">Traduction française *</Label>
-              <Input
-                id="tr-fr-0"
-                value={draft.senses[0]?.translation_fr ?? ''}
-                onChange={(e) =>
+            {/* Option VO3 : Enregistrer d'abord, transcrire plus tard */}
+            <label
+              htmlFor="qe-voice-first"
+              className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm transition-colors cursor-pointer ${
+                draft.recordFirstTranscribeLater
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border bg-muted/20 hover:bg-muted/35'
+              }`}
+            >
+              <input
+                id="qe-voice-first"
+                data-testid="qe-voice-first-toggle"
+                type="checkbox"
+                checked={draft.recordFirstTranscribeLater}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setFormError(null);
                   setDraft((prev) => ({
                     ...prev,
-                    senses: prev.senses.map((s, i) =>
-                      i === 0 ? {...s, translation_fr: e.target.value} : s,
-                    ),
-                  }))
-                }
-                placeholder="Sens en français"
-                className="min-h-[48px] text-base"
+                    recordFirstTranscribeLater: checked,
+                  }));
+                }}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
               />
-            </div>
+              <span className="space-y-0.5">
+                <span className="block font-semibold text-foreground">
+                  Enregistrer d’abord, transcrire plus tard
+                </span>
+                <span className="block text-xs leading-relaxed text-muted-foreground">
+                  Enregistrez la voix et le sens en français sans écrire le mot :
+                  il ira dans l’onglet « À transcrire » de la langue (même hors
+                  ligne).
+                </span>
+              </span>
+            </label>
 
-            {/* 3. Audio */}
-            <AudioRecorderPanel
-              value={pendingAudio}
-              onChange={setPendingAudio}
-              resetToken={audioResetToken}
-              allowDirectPublish={canDirectQuickEntry}
-            />
+            {draft.recordFirstTranscribeLater ? (
+              <>
+                {/* 1. Voix d'abord (obligatoire) */}
+                <AudioRecorderPanel
+                  value={pendingAudio}
+                  onChange={setPendingAudio}
+                  onHasUnconsentedClipChange={setHasUnconsentedAudioClip}
+                  resetToken={audioResetToken}
+                  allowDirectPublish={false}
+                  mode="simple"
+                  hintText="Enregistrement vocal requis pour transcrire plus tard"
+                />
+
+                {/* 2. Traduction française essentielle */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="tr-fr-0">Traduction française *</Label>
+                  <Input
+                    id="tr-fr-0"
+                    ref={frTranslationRef}
+                    value={draft.senses[0]?.translation_fr ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        senses: prev.senses.map((s, i) =>
+                          i === 0 ? {...s, translation_fr: e.target.value} : s,
+                        ),
+                      }))
+                    }
+                    placeholder="Sens en français"
+                    className="min-h-[48px] text-base"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                {/* 1. Mot dans la langue cible */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="qe-headword">
+                    Mot dans la langue cible *
+                  </Label>
+                  <Input
+                    id="qe-headword"
+                    ref={(el) => {
+                      headwordRef.current = el;
+                      if (activeField.kind === 'headword' && el) {
+                        activeInputRef.current = el;
+                      }
+                    }}
+                    value={draft.headword}
+                    onFocus={(e) => {
+                      activeInputRef.current = e.currentTarget;
+                      setActiveField({kind: 'headword'});
+                    }}
+                    onChange={(e) =>
+                      setDraft((prev) => ({...prev, headword: e.target.value}))
+                    }
+                    placeholder="Saisissez le mot ou utilisez la barre ci-dessus..."
+                    className="font-target min-h-[48px] text-xl font-bold"
+                  />
+
+                  {/* Avertissement non bloquant en cas de doublon */}
+                  {duplicates.length > 0 && (
+                    <div
+                      role="status"
+                      className="mt-2 rounded-lg bg-amber-500/10 p-3 text-xs"
+                    >
+                      <p className="font-medium text-foreground">
+                        Doublon potentiel détecté ({duplicates.length}) — vous
+                        pouvez tout de même enregistrer :
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                        {duplicates.slice(0, 3).map((d) => (
+                          <li key={d.entry.id}>
+                            <span className="font-target font-bold text-foreground">
+                              {d.entry.headword ?? '—'}
+                            </span>{' '}
+                            ·{' '}
+                            {d.matchType === 'exact'
+                              ? 'correspondance exacte'
+                              : 'forme proche'}
+                            {d.entry.senses[0]?.translations[0]?.text
+                              ? ` · ${d.entry.senses[0].translations[0].text}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Traduction française essentielle */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="tr-fr-0">Traduction française *</Label>
+                  <Input
+                    id="tr-fr-0"
+                    ref={frTranslationRef}
+                    value={draft.senses[0]?.translation_fr ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        senses: prev.senses.map((s, i) =>
+                          i === 0 ? {...s, translation_fr: e.target.value} : s,
+                        ),
+                      }))
+                    }
+                    placeholder="Sens en français"
+                    className="min-h-[48px] text-base"
+                  />
+                </div>
+
+                {/* 3. Audio */}
+                <AudioRecorderPanel
+                  value={pendingAudio}
+                  onChange={setPendingAudio}
+                  onHasUnconsentedClipChange={setHasUnconsentedAudioClip}
+                  resetToken={audioResetToken}
+                  allowDirectPublish={canDirectQuickEntry}
+                />
+              </>
+            )}
 
             {/* Bouton "Plus de champs" mémorisé en local (inclut Type et Statut) */}
             <div className="space-y-4 border-t border-border pt-4">
@@ -952,18 +1111,31 @@ export function QuickEntryPage() {
                       <Label htmlFor="qe-status">Statut</Label>
                       <select
                         id="qe-status"
-                        value={draft.targetStatus}
+                        disabled={draft.recordFirstTranscribeLater}
+                        value={
+                          draft.recordFirstTranscribeLater
+                            ? 'pending'
+                            : draft.targetStatus
+                        }
                         onChange={(e) =>
                           setDraft((prev) => ({
                             ...prev,
                             targetStatus: e.target.value as EntryStatus,
                           }))
                         }
-                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                        className="flex min-h-[44px] w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground disabled:opacity-60"
                       >
-                        <option value="validated">Validé (publié)</option>
-                        <option value="pending">En attente</option>
-                        <option value="draft">Brouillon</option>
+                        {!draft.recordFirstTranscribeLater && (
+                          <option value="validated">Validé (publié)</option>
+                        )}
+                        <option value="pending">
+                          {draft.recordFirstTranscribeLater
+                            ? 'À transcrire (en attente)'
+                            : 'En attente'}
+                        </option>
+                        {!draft.recordFirstTranscribeLater && (
+                          <option value="draft">Brouillon</option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -1509,7 +1681,12 @@ export function QuickEntryPage() {
                       >
                         <div className="min-w-0">
                           <p className="font-target truncate font-bold text-foreground">
-                            {item.payload.headword}
+                            {item.payload.headword ??
+                              (item.payload.senses[0]?.translations[0]?.text ||
+                                'Mot vocal à transcrire')}
+                            {item.payload.needsTranscription
+                              ? ' · à transcrire'
+                              : ''}
                             {item.pendingAudio ? ' · audio' : ''}
                           </p>
                           {item.errorMessage && (

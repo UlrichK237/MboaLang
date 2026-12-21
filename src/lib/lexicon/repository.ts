@@ -6,10 +6,12 @@ import type {
   CreateCategoryInput,
   CreateEntryInput,
   CreateLanguageInput,
+  CreateLanguagePromptInput,
   Entry,
   Language,
   LanguageMember,
   LanguageMemberRole,
+  LanguagePrompt,
   ModerationDecision,
   UpdateCategoryInput,
   UpdateLanguageInput,
@@ -37,6 +39,15 @@ export interface ModerateAudioInput {
   accessToken?: string | null;
 }
 
+export interface TranscribeEntryInput {
+  entryId: string;
+  headword: string;
+  toneNotes?: string | null;
+  ipa?: string | null;
+  comment?: string;
+  accessToken?: string | null;
+}
+
 /**
  * Unified data repository interface shared across:
  * - LocalPreviewRepository (`[EXEMPLE]` placeholder data only)
@@ -54,6 +65,12 @@ export interface LexiconRepository {
   updateCategory(id: string, input: UpdateCategoryInput): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
   countCategoryEntries(categoryId: string): Promise<number>;
+  listLanguagePrompts(languageId: string): Promise<LanguagePrompt[]>;
+  importLanguagePrompts(
+    languageId: string,
+    rows: CreateLanguagePromptInput[],
+  ): Promise<LanguagePrompt[]>;
+  deleteLanguagePrompt(id: string): Promise<void>;
   listLanguageMembers(languageId: string): Promise<LanguageMember[]>;
   addLanguageMemberByEmail(
     languageId: string,
@@ -69,8 +86,10 @@ export interface LexiconRepository {
   searchEntries(options: SearchEntriesOptions): Promise<Entry[]>;
   getEntryById(id: string): Promise<Entry | null>;
   createEntry(input: CreateEntryInput): Promise<Entry>;
+  deleteEntry(id: string): Promise<void>;
   attachAudio(input: AttachAudioInput): Promise<AudioRecording>;
   moderateEntry(input: ModerateEntryInput): Promise<Entry>;
   moderateAudio(input: ModerateAudioInput): Promise<AudioRecording>;
+  transcribeEntry(input: TranscribeEntryInput): Promise<Entry>;
   getAdminStats(languageId?: string): Promise<AdminDashboardStats>;
 }

@@ -793,4 +793,189 @@ BEGIN
   RAISE NOTICE 'OK [15/15] : entries_insert_contributor bloque validated sur langue brouillon pour non-admin.';
 END $$;
 
+-- 16. Entrées vocales sans écriture : création par un contributeur, refus sans drapeau, refus de publication, invisibilité visiteur
+DO $$
+DECLARE
+  v_active_lang_id uuid;
+  v_voice_entry_id uuid;
+  v_no_flag_denied boolean := false;
+  v_publish_insert_denied boolean := false;
+  v_publish_update_denied boolean := false;
+  v_anon_voice_count integer;
+BEGIN
+  SELECT id INTO v_active_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  -- Un contributeur (4444...) crée une entrée vocale en pending (headword NULL + needs_transcription = true)
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.entries (language_id, headword, headword_folded, needs_transcription, entry_type, source, status, created_by)
+  VALUES (v_active_lang_id, NULL, '', true, 'word', 'communauté', 'pending', '44444444-4444-4444-8444-444444444444')
+  RETURNING id INTO v_voice_entry_id;
+
+  -- Refus d'une entrée sans écriture ni drapeau (headword NULL + needs_transcription = false)
+  BEGIN
+    INSERT INTO public.entries (language_id, headword, headword_folded, needs_transcription, entry_type, source, status, created_by)
+    VALUES (v_active_lang_id, NULL, '', false, 'word', 'communauté', 'pending', '44444444-4444-4444-8444-444444444444');
+  EXCEPTION
+    WHEN check_violation THEN
+      v_no_flag_denied := true;
+  END;
+
+  RESET role;
+
+  -- Même un admin ne peut pas publier (status = 'validated') une entrée sans mot écrit
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    INSERT INTO public.entries (language_id, headword, headword_folded, needs_transcription, entry_type, source, status, created_by)
+    VALUES (v_active_lang_id, NULL, '', true, 'word', 'communauté', 'validated', '22222222-2222-4222-8222-222222222222');
+  EXCEPTION
+    WHEN check_violation THEN
+      v_publish_insert_denied := true;
+  END;
+
+  BEGIN
+    UPDATE public.entries
+    SET status = 'validated'
+    WHERE id = v_voice_entry_id;
+  EXCEPTION
+    WHEN check_violation THEN
+      v_publish_update_denied := true;
+  END;
+
+  RESET role;
+
+  -- Un visiteur (anon) ne voit jamais l'entrée vocale à transcrire
+  PERFORM set_config('role', 'anon', true);
+  SELECT count(*) INTO v_anon_voice_count
+  FROM public.entries
+  WHERE id = v_voice_entry_id;
+  RESET role;
+
+  IF v_voice_entry_id IS NULL
+     OR NOT v_no_flag_denied
+     OR NOT v_publish_insert_denied
+     OR NOT v_publish_update_denied
+     OR v_anon_voice_count <> 0 THEN
+    RAISE EXCEPTION 'ECHEC test 16 : entrée vocale (id=%, no_flag=%, pub_ins=%, pub_upd=%, anon=%)',
+      v_voice_entry_id, v_no_flag_denied, v_publish_insert_denied, v_publish_update_denied, v_anon_voice_count;
+  END IF;
+  RAISE NOTICE 'OK [16/17] : entrée vocale créée en pending, refus sans drapeau/publication, invisible aux visiteurs.';
+END $$;
+
+-- 17. language_prompts : anon refusé (droits explicites), lecture pour utilisateur connecté, écriture réservée aux responsables et admins
+DO $$
+DECLARE
+  v_lang_id uuid;
+  v_prompt_id uuid;
+  v_anon_denied boolean := false;
+  v_contrib_insert_denied boolean := false;
+  v_contrib_read_count integer := 0;
+  v_steward_prompt_id uuid;
+  v_admin_prompt_id uuid;
+BEGIN
+  SELECT id INTO v_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  IF has_table_privilege('anon', 'public.language_prompts', 'SELECT') THEN
+    RAISE EXCEPTION 'ECHEC test 17 : anon ne doit avoir aucun privilège sur language_prompts';
+  END IF;
+
+  -- Anon reçoit permission denied
+  PERFORM set_config('role', 'anon', true);
+  BEGIN
+    PERFORM count(*) FROM public.language_prompts;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_anon_denied := true;
+  END;
+  RESET role;
+
+  -- Le responsable (1111..., steward sur langue-test-l0) peut insérer et modifier une invite
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.language_prompts (language_id, text_fr, text_en, position)
+  VALUES (v_lang_id, 'Bonjour le matin', 'Good morning', 1)
+  RETURNING id INTO v_steward_prompt_id;
+
+  RESET role;
+
+  -- Un admin global (2222...) peut aussi insérer une invite
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.language_prompts (language_id, text_fr, position)
+  VALUES (v_lang_id, 'De l''eau fraîche', 2)
+  RETURNING id INTO v_admin_prompt_id;
+
+  RESET role;
+
+  -- Un simple contributeur (4444...) peut lire les invites mais ne peut pas écrire
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  SELECT count(*) INTO v_contrib_read_count
+  FROM public.language_prompts
+  WHERE language_id = v_lang_id;
+
+  BEGIN
+    INSERT INTO public.language_prompts (language_id, text_fr, position)
+    VALUES (v_lang_id, 'Invite interdite', 3)
+    RETURNING id INTO v_prompt_id;
+  EXCEPTION
+    WHEN others THEN
+      IF SQLSTATE = '42501' THEN
+        v_contrib_insert_denied := true;
+      ELSE
+        RESET role;
+        RAISE;
+      END IF;
+  END;
+
+  RESET role;
+
+  IF NOT v_anon_denied
+     OR NOT v_contrib_insert_denied
+     OR v_contrib_read_count <> 2
+     OR v_steward_prompt_id IS NULL
+     OR v_admin_prompt_id IS NULL THEN
+    RAISE EXCEPTION 'ECHEC test 17 : language_prompts RLS (anon=%, contrib_ins=%, read=%, steward=%, admin=%)',
+      v_anon_denied, v_contrib_insert_denied, v_contrib_read_count, v_steward_prompt_id, v_admin_prompt_id;
+  END IF;
+
+  RAISE NOTICE 'OK [17/17] : language_prompts bloque anon, autorise la lecture connectée et limite l''écriture aux responsables et admins.';
+END $$;
+
 ROLLBACK;

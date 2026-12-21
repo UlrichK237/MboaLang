@@ -6,6 +6,7 @@ import {
   type UserRoleContext,
 } from '../src/lib/lexicon/permissions';
 import type {GlobalRole} from '../src/lib/lexicon/types';
+import {containsExampleMarker, normalizeNFC} from '../src/lib/lexicon/unicode';
 
 export const moderationDecisionSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
@@ -18,6 +19,14 @@ export const moderateEntryRequestSchema = moderationDecisionSchema.extend({
 
 export const moderateAudioRequestSchema = moderationDecisionSchema.extend({
   audio_id: z.string().min(1),
+});
+
+export const transcribeEntryRequestSchema = z.object({
+  entry_id: z.string().min(1),
+  headword: z.string().trim().min(1, 'L’écriture du mot est requise.').max(200),
+  tone_notes: z.string().trim().max(200).nullable().optional(),
+  ipa: z.string().trim().max(200).nullable().optional(),
+  comment: z.string().trim().max(500).optional(),
 });
 
 export const updateGlobalRoleRequestSchema = z.object({
@@ -55,7 +64,7 @@ export async function executeEntryModeration(params: {
 
   const {data: entryRow, error: entryErr} = await params.userClient
     .from('entries')
-    .select('id, language_id, status')
+    .select('id, language_id, status, headword, needs_transcription')
     .eq('id', entry_id)
     .maybeSingle();
 
@@ -74,6 +83,18 @@ export async function executeEntryModeration(params: {
       payload: {
         error:
           'Accès refusé : rôle modérateur ou responsable requis pour cette langue.',
+      },
+    };
+  }
+
+  if (
+    decision === 'approved' &&
+    (entryRow.needs_transcription || !entryRow.headword)
+  ) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: 'Impossible de publier une entrée sans mot écrit.',
       },
     };
   }
@@ -278,6 +299,170 @@ export async function executeAudioModeration(params: {
     statusCode: 200,
     payload: {
       recording: updatedAudio,
+      review: reviewRow,
+    },
+  };
+}
+
+export async function executeEntryTranscription(params: {
+  userClient: SupabaseClient;
+  serviceClientFactory: () => SupabaseClient;
+  actorId: string;
+  roleCtx: UserRoleContext;
+  body: unknown;
+}): Promise<{statusCode: number; payload: Record<string, unknown>}> {
+  const parsed = transcribeEntryRequestSchema.safeParse(params.body);
+  if (!parsed.success) {
+    return {
+      statusCode: 400,
+      payload: {
+        error:
+          parsed.error.issues[0]?.message ??
+          'Requête de transcription invalide.',
+      },
+    };
+  }
+
+  const {entry_id, headword, tone_notes, ipa, comment} = parsed.data;
+  const normalizedHeadword = normalizeNFC(headword);
+  if (!normalizedHeadword) {
+    return {
+      statusCode: 400,
+      payload: {error: 'L’écriture du mot est requise.'},
+    };
+  }
+  if (
+    containsExampleMarker(normalizedHeadword) ||
+    containsExampleMarker(tone_notes) ||
+    containsExampleMarker(ipa)
+  ) {
+    return {
+      statusCode: 400,
+      payload: {
+        error:
+          'Opération bloquée : les données factices [EXEMPLE] ne sont pas autorisées en production.',
+      },
+    };
+  }
+
+  const {data: entryRow, error: entryErr} = await params.userClient
+    .from('entries')
+    .select('id, language_id, status, needs_transcription')
+    .eq('id', entry_id)
+    .maybeSingle();
+
+  if (entryErr || !entryRow) {
+    return {statusCode: 404, payload: {error: 'Entrée introuvable.'}};
+  }
+
+  if (
+    !isLanguageStaff(params.roleCtx, entryRow.language_id, [
+      'moderator',
+      'steward',
+    ])
+  ) {
+    return {
+      statusCode: 403,
+      payload: {
+        error:
+          'Accès refusé : rôle modérateur ou responsable requis pour transcrire cette langue.',
+      },
+    };
+  }
+
+  if (entryRow.status === 'validated' && !entryRow.needs_transcription) {
+    return {
+      statusCode: 400,
+      payload: {error: 'Cette entrée est déjà validée.'},
+    };
+  }
+
+  const {data: audioRows, error: audioFetchErr} = await params.userClient
+    .from('audio_recordings')
+    .select('id, status')
+    .eq('entry_id', entry_id);
+
+  if (audioFetchErr || !audioRows || audioRows.length === 0) {
+    return {
+      statusCode: 400,
+      payload: {
+        error:
+          'Au moins un enregistrement audio est requis pour transcrire cette entrée.',
+      },
+    };
+  }
+
+  const reviewComment = comment?.trim() || 'Transcription et validation';
+  for (const audio of audioRows as Array<{id: string; status: string}>) {
+    if (audio.status === 'pending') {
+      const audioRes = await executeAudioModeration({
+        userClient: params.userClient,
+        serviceClientFactory: params.serviceClientFactory,
+        actorId: params.actorId,
+        roleCtx: params.roleCtx,
+        body: {
+          audio_id: audio.id,
+          decision: 'approved',
+          comment: reviewComment,
+        },
+      });
+      if (audioRes.statusCode !== 200) {
+        return audioRes;
+      }
+    }
+  }
+
+  const nextIpa = ipa && ipa.trim() ? normalizeNFC(ipa) : null;
+  const nextToneNotes =
+    tone_notes && tone_notes.trim() ? normalizeNFC(tone_notes) : null;
+
+  const {data: updatedEntry, error: updateErr} = await params.userClient
+    .from('entries')
+    .update({
+      headword: normalizedHeadword,
+      needs_transcription: false,
+      status: 'validated',
+      validated_by: params.actorId,
+      ipa: nextIpa,
+      tone_notes: nextToneNotes,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', entry_id)
+    .select('*')
+    .single();
+
+  if (updateErr || !updatedEntry) {
+    return {
+      statusCode: 500,
+      payload: {error: 'Impossible de mettre à jour l’entrée transcrite.'},
+    };
+  }
+
+  const {data: reviewRow, error: reviewErr} = await params.userClient
+    .from('reviews')
+    .insert({
+      target_type: 'entry',
+      target_id: entry_id,
+      reviewer_id: params.actorId,
+      decision: 'approved',
+      comment: reviewComment,
+    })
+    .select('*')
+    .single();
+
+  if (reviewErr) {
+    return {
+      statusCode: 500,
+      payload: {
+        error: 'Entrée transcrite, mais échec du journal de révision.',
+      },
+    };
+  }
+
+  return {
+    statusCode: 200,
+    payload: {
+      entry: updatedEntry,
       review: reviewRow,
     },
   };

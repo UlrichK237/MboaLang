@@ -44,7 +44,7 @@ describe('Jalon D4 · Modération en onglets', () => {
     container.remove();
   });
 
-  it('affiche les onglets Entrées, Audios et Historique avec compteurs et navigation clavier', async () => {
+  it('affiche les onglets Entrées, À transcrire, Audios et Historique avec compteurs et navigation clavier', async () => {
     await act(async () => {
       root.render(
         <I18nProvider>
@@ -61,20 +61,32 @@ describe('Jalon D4 · Modération en onglets', () => {
     await flushEffects();
 
     const entreesTab = container.querySelector('#mod-tab-entrees') as HTMLButtonElement | null;
+    const transcrireTab = container.querySelector('#mod-tab-transcrire') as HTMLButtonElement | null;
     const audiosTab = container.querySelector('#mod-tab-audios') as HTMLButtonElement | null;
     const historiqueTab = container.querySelector('#mod-tab-historique') as HTMLButtonElement | null;
 
     expect(entreesTab?.getAttribute('aria-selected')).toBe('true');
+    expect(transcrireTab).not.toBeNull();
+    expect(transcrireTab?.getAttribute('aria-selected')).toBe('false');
     expect(audiosTab?.getAttribute('aria-selected')).toBe('false');
     expect(historiqueTab?.getAttribute('aria-selected')).toBe('false');
 
     expect(container.querySelector('[data-testid="mod-badge-entrees"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="mod-badge-transcrire"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="mod-badge-audios"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="mod-badge-historique"]')).not.toBeNull();
 
-    // Navigation clavier -> Audios
+    // Navigation clavier -> À transcrire -> Audios
     await act(async () => {
       entreesTab?.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}),
+      );
+    });
+    expect(transcrireTab?.getAttribute('aria-selected')).toBe('true');
+    expect(container.querySelector('#mod-tabpanel-transcrire')).not.toBeNull();
+
+    await act(async () => {
+      transcrireTab?.dispatchEvent(
         new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}),
       );
     });

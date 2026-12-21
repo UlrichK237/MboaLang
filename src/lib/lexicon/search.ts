@@ -42,7 +42,9 @@ export function rankAndFilterEntries(
 ): Entry[] {
   const qRaw = normalizeNFC(rawQuery);
   if (!qRaw) {
-    return [...entries].sort((a, b) => a.headword.localeCompare(b.headword));
+    return [...entries].sort((a, b) =>
+      (a.headword ?? '').localeCompare(b.headword ?? ''),
+    );
   }
   const qLower = qRaw.toLowerCase();
   const qFolded = foldForSearch(qRaw, searchFolding);
@@ -50,9 +52,10 @@ export function rankAndFilterEntries(
   const scored: ScoredEntry[] = [];
 
   for (const entry of entries) {
-    const hwNfc = normalizeNFC(entry.headword);
+    const hwNfc = entry.headword ? normalizeNFC(entry.headword) : '';
     const hwLower = hwNfc.toLowerCase();
-    const hwFolded = entry.headword_folded || foldForSearch(hwNfc, searchFolding);
+    const hwFolded =
+      entry.headword_folded || (hwNfc ? foldForSearch(hwNfc, searchFolding) : '');
 
     const translations = entry.senses.flatMap((s) => s.translations);
     const trNfcs = translations.map((tr) => normalizeNFC(tr.text));
@@ -61,21 +64,25 @@ export function rankAndFilterEntries(
       (tr) => tr.text_folded || foldForSearch(tr.text, searchFolding),
     );
 
-    const exactNfc = hwNfc === qRaw || trNfcs.includes(qRaw);
-    const exactCaseFolded = hwLower === qLower || trLowers.includes(qLower);
+    const exactNfc = (hwNfc !== '' && hwNfc === qRaw) || trNfcs.includes(qRaw);
+    const exactCaseFolded =
+      (hwLower !== '' && hwLower === qLower) || trLowers.includes(qLower);
 
     let rank: 1 | 2 | 3 | 4 | null = null;
     if (exactNfc || exactCaseFolded) {
       rank = 1;
     } else if (
-      hwLower.startsWith(qLower) ||
+      (hwLower !== '' && hwLower.startsWith(qLower)) ||
       trLowers.some((t) => t.startsWith(qLower))
     ) {
       rank = 2;
-    } else if (hwFolded === qFolded || trFoldeds.includes(qFolded)) {
+    } else if (
+      (hwFolded !== '' && hwFolded === qFolded) ||
+      trFoldeds.includes(qFolded)
+    ) {
       rank = 3;
     } else if (
-      hwFolded.includes(qFolded) ||
+      (hwFolded !== '' && qFolded !== '' && hwFolded.includes(qFolded)) ||
       trFoldeds.some((t) => t.includes(qFolded))
     ) {
       rank = 4;
@@ -87,7 +94,7 @@ export function rankAndFilterEntries(
 
     const sim = qFuzzy
       ? Math.max(
-          trigramSimilarity(stripExampleTag(hwFolded), qFuzzy),
+          hwFolded ? trigramSimilarity(stripExampleTag(hwFolded), qFuzzy) : 0,
           ...trFoldeds.map((t) =>
             trigramSimilarity(stripExampleTag(t), qFuzzy),
           ),
@@ -110,7 +117,7 @@ export function rankAndFilterEntries(
       if (Math.abs(a.similarity - b.similarity) > 0.001) {
         return b.similarity - a.similarity;
       }
-      return a.entry.headword.localeCompare(b.entry.headword);
+      return (a.entry.headword ?? '').localeCompare(b.entry.headword ?? '');
     })
     .map((s) => s.entry);
 }

@@ -57,7 +57,7 @@
    - `anon` public key → `VITE_SUPABASE_ANON_KEY`
    - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
    - **Connection string → Session pooler (port `5432`, IPv4)** → `SUPABASE_DB_URL`
-2. **Appliquer les 10 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
+2. **Appliquer les 12 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
    1. `supabase/migrations/202612100001_extensions_and_functions.sql`
    2. `supabase/migrations/202612100002_core_schema_and_triggers.sql`
    3. `supabase/migrations/202612100003_rls_policies_and_storage.sql`
@@ -68,6 +68,8 @@
    8. `supabase/migrations/202612130001_language_proposals.sql`
    9. `supabase/migrations/202612140001_fix_reviews_policy.sql`
    10. `supabase/migrations/202612140002_draft_language_entries_policy.sql`
+   11. `supabase/migrations/202612170001_voice_first_entries.sql`
+   12. `supabase/migrations/202612180001_language_prompts.sql`
 3. **Configurer l’authentification** dans *Authentication → Providers* et *Authentication → URL Configuration* :
    - Activer **Email** (avec confirmation par e-mail selon votre préférence).
    - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth).

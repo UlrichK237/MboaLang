@@ -17,6 +17,7 @@ export function findDuplicateCandidates(
 
   const results: DuplicateCandidate[] = [];
   for (const entry of entries) {
+    if (!entry.headword) continue;
     if (normalizeNFC(entry.headword) === normalized) {
       results.push({entry, matchType: 'exact'});
       continue;

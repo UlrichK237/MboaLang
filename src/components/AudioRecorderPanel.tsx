@@ -18,18 +18,24 @@ import type {PendingAudioAttachment} from '@/src/lib/offline/outbox';
 interface AudioRecorderPanelProps {
   value: PendingAudioAttachment | null;
   onChange: (next: PendingAudioAttachment | null) => void;
+  onHasUnconsentedClipChange?: (hasUnconsentedClip: boolean) => void;
   /** Incrémenté par le parent pour réinitialiser le panneau après enregistrement de l'entrée */
   resetToken?: number;
   allowDirectPublish?: boolean;
   mode?: 'default' | 'simple';
+  hintText?: string;
+  hideSpeakerName?: boolean;
 }
 
 export function AudioRecorderPanel({
   value,
   onChange,
+  onHasUnconsentedClipChange,
   resetToken = 0,
   allowDirectPublish = false,
   mode = 'default',
+  hintText,
+  hideSpeakerName = false,
 }: AudioRecorderPanelProps) {
   const {t} = useI18n();
   const isSimple = mode === 'simple';
@@ -93,10 +99,17 @@ export function AudioRecorderPanel({
     };
   }, [stopTracks]);
 
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  useEffect(() => {
+    onHasUnconsentedClipChange?.(Boolean(capturedClip && !speakerConsent));
+  }, [capturedClip, speakerConsent, onHasUnconsentedClipChange]);
+
   // Synchronise la pièce jointe dès que clip + consentement locuteur sont réunis
   useEffect(() => {
     if (!capturedClip || !speakerConsent) {
-      if (value !== null) {
+      if (valueRef.current !== null) {
         onChange(null);
       }
       return;
@@ -120,7 +133,6 @@ export function AudioRecorderPanel({
     publishDirectly,
     speakerConsent,
     speakerName,
-    value,
   ]);
 
   const stopRecording = useCallback(() => {
@@ -246,7 +258,7 @@ export function AudioRecorderPanel({
       <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-foreground">
-            {t.contribute.voiceOptionalHint}
+            {hintText ?? t.contribute.voiceOptionalHint}
           </p>
           {(recording || capturedClip) && (
             <div
@@ -347,17 +359,19 @@ export function AudioRecorderPanel({
               preload="metadata"
             />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="audio-speaker-name">
-                {t.contribute.voiceSpeakerLabel}
-              </Label>
-              <Input
-                id="audio-speaker-name"
-                value={speakerName}
-                onChange={(e) => setSpeakerName(e.target.value)}
-                className="min-h-[44px]"
-              />
-            </div>
+            {!hideSpeakerName && (
+              <div className="space-y-1.5">
+                <Label htmlFor="audio-speaker-name">
+                  {t.contribute.voiceSpeakerLabel}
+                </Label>
+                <Input
+                  id="audio-speaker-name"
+                  value={speakerName}
+                  onChange={(e) => setSpeakerName(e.target.value)}
+                  className="min-h-[44px]"
+                />
+              </div>
+            )}
 
             <label className="flex items-start gap-2.5 text-sm leading-relaxed text-foreground cursor-pointer">
               <input

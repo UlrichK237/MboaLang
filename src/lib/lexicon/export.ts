@@ -94,7 +94,7 @@ export function exportEntriesToCSV(
 
       const cells = [
         entry.id,
-        entry.headword,
+        entry.headword ?? '',
         entry.ipa ?? '',
         entry.tone_notes ?? '',
         entry.entry_type,

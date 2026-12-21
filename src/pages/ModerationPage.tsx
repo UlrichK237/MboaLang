@@ -1,12 +1,19 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   Play,
   ShieldAlert,
+  SkipForward,
   Volume2,
   XCircle,
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
+import {
+  insertCharacterAtCursor,
+  SpecialCharBar,
+} from '@/src/components/SpecialCharBar';
+import {TranscriptionAudioPlayer} from '@/src/components/TranscriptionAudioPlayer';
 import {ReadingLayout, SplitLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -17,10 +24,12 @@ import {
   CardTitle,
 } from '@/src/components/ui/card';
 import {Input} from '@/src/components/ui/input';
+import {Label} from '@/src/components/ui/label';
 import {useAuth} from '@/src/hooks/useAuth';
 import {useI18n} from '@/src/i18n';
 import {formatBytesKB, formatDurationMs} from '@/src/lib/audio/recorder';
 import {getLexiconRepository, isSupabaseConfigured} from '@/src/lib/lexicon';
+import {findDuplicateCandidates} from '@/src/lib/lexicon/duplicates';
 import {isLanguageStaff} from '@/src/lib/lexicon/permissions';
 import type {
   AudioRecording,
@@ -29,9 +38,10 @@ import type {
   ModerationDecision,
   Review,
 } from '@/src/lib/lexicon/types';
+import {normalizeNFC} from '@/src/lib/lexicon/unicode';
 import {cn} from '@/src/lib/utils';
 
-type ModerationTabId = 'entrees' | 'audios' | 'historique';
+type ModerationTabId = 'entrees' | 'transcrire' | 'audios' | 'historique';
 
 export function ModerationPage() {
   const {locale} = useI18n();
@@ -43,23 +53,64 @@ export function ModerationPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLanguageId = searchParams.get('lang') ?? '';
 
-  const [languages, setLanguages] = useState<Language[]>([]);
+  const [rawLanguages, setRawLanguages] = useState<Language[]>([]);
   const [selectedLanguageId, setSelectedLanguageId] = useState('');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [recentReviews, setRecentReviews] = useState<Review[]>([]);
   const [comments, setComments] = useState<Record<string, string>>({});
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [loadingAudioIds, setLoadingAudioIds] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [selectedTranscribeId, setSelectedTranscribeId] = useState<
+    string | null
+  >(null);
   const [selectedAudioId, setSelectedAudioId] = useState<string | null>(null);
+
+  // État du poste de transcription (VO2)
+  const [transcribeHeadword, setTranscribeHeadword] = useState('');
+  const [transcribeToneNotes, setTranscribeToneNotes] = useState('');
+  const [transcribeIpa, setTranscribeIpa] = useState('');
+  const [transcribeComment, setTranscribeComment] = useState('');
+  const [activeTranscribeField, setActiveTranscribeField] = useState<
+    'headword' | 'ipa'
+  >('headword');
+  const transcribeHeadwordRef = useRef<HTMLInputElement | null>(null);
+  const transcribeIpaRef = useRef<HTMLInputElement | null>(null);
+
+  const isTouchDevice = useMemo(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(pointer: coarse)').matches;
+  }, []);
 
   const tabRefs = useRef<
     Partial<Record<ModerationTabId, HTMLButtonElement | null>>
   >({});
+
+  // Limite les langues proposées à celles où l'utilisateur est modérateur/responsable/admin
+  const languages = useMemo(() => {
+    const nonArchived = rawLanguages.filter(
+      (l) => l.status !== 'archived' || l.id === requestedLanguageId,
+    );
+    if (!userId) return nonArchived;
+    const staffOnly = nonArchived.filter((l) =>
+      isLanguageStaff(roleContext, l.id, ['moderator', 'steward']),
+    );
+    return staffOnly.length > 0 ? staffOnly : nonArchived;
+  }, [rawLanguages, requestedLanguageId, roleContext, userId]);
+
+  const selectedLanguage = useMemo(
+    () => languages.find((l) => l.id === selectedLanguageId) ?? null,
+    [languages, selectedLanguageId],
+  );
 
   const canModerate = Boolean(
     selectedLanguageId &&
@@ -99,27 +150,34 @@ export function ModerationPage() {
     let active = true;
     repo.listManageableLanguages().then((allLangs) => {
       if (!active) return;
-      const langs = allLangs.filter(
-        (l) => l.status !== 'archived' || l.id === requestedLanguageId,
-      );
-      setLanguages(langs);
-      if (
-        requestedLanguageId &&
-        langs.some((l) => l.id === requestedLanguageId)
-      ) {
-        setSelectedLanguageId(requestedLanguageId);
-      } else if (langs[0]) {
-        setSelectedLanguageId((prev) =>
-          prev && langs.some((l) => l.id === prev) ? prev : langs[0]!.id,
-        );
-      } else {
+      setRawLanguages(allLangs);
+      if (allLangs.length === 0) {
         setLoading(false);
       }
     });
     return () => {
       active = false;
     };
-  }, [repo, requestedLanguageId]);
+  }, [repo]);
+
+  useEffect(() => {
+    if (languages.length === 0) {
+      if (rawLanguages.length > 0) {
+        setLoading(false);
+      }
+      return;
+    }
+    if (
+      requestedLanguageId &&
+      languages.some((l) => l.id === requestedLanguageId)
+    ) {
+      setSelectedLanguageId(requestedLanguageId);
+      return;
+    }
+    setSelectedLanguageId((prev) =>
+      prev && languages.some((l) => l.id === prev) ? prev : languages[0]!.id,
+    );
+  }, [languages, rawLanguages.length, requestedLanguageId]);
 
   useEffect(() => {
     if (!selectedLanguageId) return;
@@ -128,6 +186,17 @@ export function ModerationPage() {
 
   const pendingEntries = useMemo(
     () => entries.filter((e) => e.status === 'pending'),
+    [entries],
+  );
+
+  const toTranscribeEntries = useMemo(
+    () =>
+      entries.filter(
+        (e) =>
+          e.needsTranscription &&
+          e.status === 'pending' &&
+          e.audio_recordings.length > 0,
+      ),
     [entries],
   );
 
@@ -151,6 +220,47 @@ export function ModerationPage() {
     [pendingEntries, selectedEntryId],
   );
 
+  const selectedTranscribeEntry = useMemo(
+    () =>
+      toTranscribeEntries.find((e) => e.id === selectedTranscribeId) ??
+      toTranscribeEntries[0] ??
+      null,
+    [toTranscribeEntries, selectedTranscribeId],
+  );
+
+  const selectedTranscribeAudio = useMemo(() => {
+    if (!selectedTranscribeEntry) return null;
+    return (
+      selectedTranscribeEntry.audio_recordings.find(
+        (a) => a.status === 'pending',
+      ) ??
+      selectedTranscribeEntry.audio_recordings[0] ??
+      null
+    );
+  }, [selectedTranscribeEntry]);
+
+  useEffect(() => {
+    setTranscribeHeadword('');
+    setTranscribeToneNotes(selectedTranscribeEntry?.tone_notes ?? '');
+    setTranscribeIpa(selectedTranscribeEntry?.ipa ?? '');
+    setTranscribeComment('');
+    setActiveTranscribeField('headword');
+  }, [selectedTranscribeEntry?.id, selectedTranscribeEntry?.ipa, selectedTranscribeEntry?.tone_notes]);
+
+  const transcribeDuplicateCandidates = useMemo(() => {
+    if (!selectedTranscribeEntry || !transcribeHeadword.trim()) return [];
+    return findDuplicateCandidates(
+      transcribeHeadword,
+      entries.filter((e) => e.id !== selectedTranscribeEntry.id),
+      selectedLanguage?.search_folding ?? {},
+    );
+  }, [
+    entries,
+    selectedLanguage?.search_folding,
+    selectedTranscribeEntry,
+    transcribeHeadword,
+  ]);
+
   const selectedAudioItem = useMemo(
     () =>
       pendingAudios.find(({audio}) => audio.id === selectedAudioId) ??
@@ -159,13 +269,22 @@ export function ModerationPage() {
     [pendingAudios, selectedAudioId],
   );
 
-  const tabs = useMemo(
-    () => [
+  const tabs = useMemo(() => {
+    const base = [
       {
         id: 'entrees' as ModerationTabId,
         label: isFr ? 'Entrées' : 'Entries',
         badge: pendingEntries.length,
       },
+      ...(canModerate
+        ? [
+            {
+              id: 'transcrire' as ModerationTabId,
+              label: isFr ? 'À transcrire' : 'To transcribe',
+              badge: toTranscribeEntries.length,
+            },
+          ]
+        : []),
       {
         id: 'audios' as ModerationTabId,
         label: 'Audios',
@@ -176,9 +295,16 @@ export function ModerationPage() {
         label: isFr ? 'Historique' : 'History',
         badge: recentReviews.length,
       },
-    ],
-    [isFr, pendingAudios.length, pendingEntries.length, recentReviews.length],
-  );
+    ];
+    return base;
+  }, [
+    canModerate,
+    isFr,
+    pendingAudios.length,
+    pendingEntries.length,
+    recentReviews.length,
+    toTranscribeEntries.length,
+  ]);
 
   const requestedTab = searchParams.get('onglet') as ModerationTabId | null;
   const activeTab: ModerationTabId =
@@ -207,31 +333,41 @@ export function ModerationPage() {
     }
   };
 
-  const loadAudioPlaybackUrl = async (audio: AudioRecording) => {
-    if (audio.preview_url) {
-      setSignedUrls((prev) => ({...prev, [audio.id]: audio.preview_url!}));
-      return;
-    }
-    setErrorMsg(null);
-    try {
-      const token = await getAccessToken();
-      if (!token) {
-        throw new Error('Jeton de session requis pour écouter cet audio privé.');
+  const loadAudioPlaybackUrl = useCallback(
+    async (audio: AudioRecording) => {
+      if (audio.preview_url) {
+        setSignedUrls((prev) => ({...prev, [audio.id]: audio.preview_url!}));
+        return;
       }
-      const res = await fetch(`/api/audio/${audio.id}/url`, {
-        headers: {Authorization: `Bearer ${token}`},
-      });
-      const body = (await res.json()) as {url?: string; error?: string};
-      if (!res.ok || !body.url) {
-        throw new Error(body.error ?? 'Impossible de charger le flux audio.');
+      setErrorMsg(null);
+      setLoadingAudioIds((prev) => ({...prev, [audio.id]: true}));
+      try {
+        const token = await getAccessToken();
+        if (!token) {
+          throw new Error(
+            'Jeton de session requis pour écouter cet audio privé.',
+          );
+        }
+        const res = await fetch(`/api/audio/${audio.id}/url`, {
+          headers: {Authorization: `Bearer ${token}`},
+        });
+        const body = (await res.json()) as {url?: string; error?: string};
+        if (!res.ok || !body.url) {
+          throw new Error(
+            body.error ?? 'Impossible de charger le flux audio.',
+          );
+        }
+        setSignedUrls((prev) => ({...prev, [audio.id]: body.url!}));
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Erreur de lecture audio.',
+        );
+      } finally {
+        setLoadingAudioIds((prev) => ({...prev, [audio.id]: false}));
       }
-      setSignedUrls((prev) => ({...prev, [audio.id]: body.url!}));
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Erreur de lecture audio.',
-      );
-    }
-  };
+    },
+    [getAccessToken],
+  );
 
   const handleModerateEntry = async (
     entryId: string,
@@ -300,6 +436,155 @@ export function ModerationPage() {
       );
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleInsertTranscribeChar = (char: string) => {
+    const targetRef =
+      activeTranscribeField === 'headword'
+        ? transcribeHeadwordRef.current
+        : transcribeIpaRef.current;
+    const currentValue =
+      activeTranscribeField === 'headword' ? transcribeHeadword : transcribeIpa;
+    const {nextValue, nextCursor} = insertCharacterAtCursor(
+      currentValue,
+      char,
+      targetRef?.selectionStart ?? currentValue.length,
+      targetRef?.selectionEnd ?? currentValue.length,
+    );
+    if (activeTranscribeField === 'headword') {
+      setTranscribeHeadword(nextValue);
+    } else {
+      setTranscribeIpa(nextValue);
+    }
+    window.requestAnimationFrame(() => {
+      if (targetRef) {
+        targetRef.focus();
+        targetRef.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const resolveNextTranscribeId = (currentId: string): string | null => {
+    const idx = toTranscribeEntries.findIndex((e) => e.id === currentId);
+    if (idx < 0 || toTranscribeEntries.length <= 1) return null;
+    const remaining = toTranscribeEntries.filter((e) => e.id !== currentId);
+    return remaining[idx % remaining.length]?.id ?? remaining[0]?.id ?? null;
+  };
+
+  const handleSkipTranscription = () => {
+    if (!selectedTranscribeEntry) return;
+    setErrorMsg(null);
+    if (toTranscribeEntries.length <= 1) {
+      setNoticeMsg(
+        isFr
+          ? 'Une seule entrée à transcrire dans la file.'
+          : 'Only one entry left to transcribe.',
+      );
+      return;
+    }
+    const nextId = resolveNextTranscribeId(selectedTranscribeEntry.id);
+    setSelectedTranscribeId(nextId);
+    setNoticeMsg(
+      isFr
+        ? 'Entrée passée — passage à l’entrée suivante.'
+        : 'Skipped — moved to the next entry.',
+    );
+  };
+
+  const handleTranscribeAndValidate = async () => {
+    if (!selectedTranscribeEntry || !canModerate) return;
+    setErrorMsg(null);
+    setNoticeMsg(null);
+
+    const normalizedHeadword = normalizeNFC(transcribeHeadword);
+    if (!normalizedHeadword) {
+      setErrorMsg(
+        isFr
+          ? 'Écrivez le mot dans la langue avant de valider.'
+          : 'Please type the written word before validating.',
+      );
+      return;
+    }
+
+    const nextId = resolveNextTranscribeId(selectedTranscribeEntry.id);
+    setBusyId(selectedTranscribeEntry.id);
+    try {
+      const token = await getAccessToken();
+      await repo.transcribeEntry({
+        entryId: selectedTranscribeEntry.id,
+        headword: normalizedHeadword,
+        toneNotes: transcribeToneNotes.trim()
+          ? normalizeNFC(transcribeToneNotes)
+          : null,
+        ipa: transcribeIpa.trim() ? normalizeNFC(transcribeIpa) : null,
+        comment: transcribeComment.trim() || undefined,
+        accessToken: token,
+      });
+      setSelectedTranscribeId(nextId);
+      setNoticeMsg(
+        isFr
+          ? 'Mot transcrit, validé et audio publié dans le dictionnaire.'
+          : 'Word transcribed, validated, and audio published.',
+      );
+      await loadQueue(selectedLanguageId);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Échec de transcription et validation.',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRejectTranscription = async () => {
+    if (!selectedTranscribeEntry || !canModerate) return;
+    setErrorMsg(null);
+    setNoticeMsg(null);
+
+    if (transcribeComment.trim().length < 3) {
+      setErrorMsg(
+        isFr
+          ? 'Un commentaire explicatif (3 caractères minimum) est requis pour rejeter.'
+          : 'A rejection comment (at least 3 characters) is required.',
+      );
+      return;
+    }
+
+    const nextId = resolveNextTranscribeId(selectedTranscribeEntry.id);
+    setBusyId(selectedTranscribeEntry.id);
+    try {
+      const token = await getAccessToken();
+      await repo.moderateEntry({
+        entryId: selectedTranscribeEntry.id,
+        decision: 'rejected',
+        comment: transcribeComment.trim(),
+        accessToken: token,
+      });
+      setSelectedTranscribeId(nextId);
+      setNoticeMsg(
+        isFr
+          ? 'Entrée vocale rejetée et motif enregistré.'
+          : 'Voice entry rejected and reason logged.',
+      );
+      await loadQueue(selectedLanguageId);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Échec du rejet de l’entrée.',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleTranscribeKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void handleTranscribeAndValidate();
     }
   };
 
@@ -490,7 +775,10 @@ export function ModerationPage() {
                                 )}
                               >
                                 <span className="font-target text-base font-semibold text-foreground">
-                                  {entry.headword}
+                                  {entry.headword ??
+                                    (isFr
+                                      ? 'Mot vocal à transcrire'
+                                      : 'Voice entry to transcribe')}
                                 </span>
                                 <span className="text-xs text-muted-foreground">
                                   {entry.entry_type} · {entry.senses.length}{' '}
@@ -510,7 +798,10 @@ export function ModerationPage() {
                       <CardHeader>
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <CardTitle className="font-target text-2xl font-bold">
-                            {selectedEntry.headword}
+                            {selectedEntry.headword ??
+                              (isFr
+                                ? 'Mot vocal à transcrire'
+                                : 'Voice entry to transcribe')}
                           </CardTitle>
                           <p className="text-xs text-muted-foreground">
                             {selectedEntry.entry_type} · {selectedEntry.source}
@@ -634,6 +925,367 @@ export function ModerationPage() {
           </section>
         )}
 
+        {/* 1 bis. Poste de transcription (VO2) */}
+        {activeTab === 'transcrire' && canModerate && (
+          <section
+            id="mod-tabpanel-transcrire"
+            role="tabpanel"
+            aria-labelledby="mod-tab-transcrire"
+            className="space-y-4"
+          >
+            {loading ? (
+              <div className="h-28 animate-pulse rounded-xl border border-border bg-card" />
+            ) : toTranscribeEntries.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-sm text-muted-foreground">
+                  {isFr
+                    ? 'Aucune entrée vocale à transcrire pour cette langue.'
+                    : 'No voice entries awaiting transcription for this language.'}
+                </CardContent>
+              </Card>
+            ) : (
+              <SplitLayout
+                listWidth="24rem"
+                list={
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="font-display text-lg">
+                        {isFr
+                          ? `À transcrire (${toTranscribeEntries.length})`
+                          : `To transcribe (${toTranscribeEntries.length})`}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="max-h-[420px] divide-y divide-border overflow-y-auto xl:max-h-[calc(100vh-16rem)]">
+                        {toTranscribeEntries.map((entry) => {
+                          const isSelected =
+                            selectedTranscribeEntry?.id === entry.id;
+                          const primaryFr =
+                            entry.senses
+                              .flatMap((s) => s.translations)
+                              .find((tr) => tr.lang_code === 'fr')?.text ??
+                            (isFr ? 'Sens non précisé' : 'Meaning missing');
+                          const firstAudio = entry.audio_recordings[0];
+                          return (
+                            <li key={entry.id}>
+                              <button
+                                type="button"
+                                data-testid={`mod-transcribe-row-${entry.id}`}
+                                aria-current={isSelected ? 'true' : undefined}
+                                onClick={() => setSelectedTranscribeId(entry.id)}
+                                className={cn(
+                                  'flex min-h-[52px] w-full flex-col gap-0.5 rounded-lg px-2.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  isSelected
+                                    ? 'bg-primary/10 ring-1 ring-primary/30'
+                                    : 'hover:bg-muted/40',
+                                )}
+                              >
+                                <span className="text-sm font-semibold text-foreground">
+                                  {primaryFr}
+                                </span>
+                                <span className="text-xs tabular-nums text-muted-foreground">
+                                  {firstAudio
+                                    ? `${formatDurationMs(firstAudio.duration_ms)} · ${firstAudio.speaker_name ?? (isFr ? 'Locuteur' : 'Speaker')}`
+                                    : entry.source}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                }
+                detail={
+                  selectedTranscribeEntry && selectedTranscribeAudio ? (
+                    <Card
+                      data-testid={`mod-transcribe-detail-${selectedTranscribeEntry.id}`}
+                    >
+                      <CardHeader>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <CardTitle className="font-display text-xl font-semibold">
+                            {isFr
+                              ? 'Transcrire ce mot vocal'
+                              : 'Transcribe voice entry'}
+                          </CardTitle>
+                          {!isTouchDevice && (
+                            <span className="text-xs text-muted-foreground">
+                              {isFr
+                                ? 'Raccourci : Ctrl+Entrée pour transcrire et valider'
+                                : 'Shortcut: Ctrl+Enter to transcribe and validate'}
+                            </span>
+                          )}
+                        </div>
+                        <CardDescription>
+                          {selectedLanguage?.name} ·{' '}
+                          {selectedTranscribeEntry.source}
+                        </CardDescription>
+                      </CardHeader>
+
+                      <CardContent>
+                        <form
+                          className="space-y-5"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleTranscribeAndValidate();
+                          }}
+                        >
+                          {/* Rappel du sens en français */}
+                          <div
+                            data-testid="transcribe-french-meaning"
+                            className="space-y-1.5 rounded-xl border border-border bg-background p-4"
+                          >
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {isFr
+                                ? 'Sens indiqué en français'
+                                : 'French meaning'}
+                            </p>
+                            {selectedTranscribeEntry.senses.map((s) => (
+                              <div key={s.id} className="space-y-0.5">
+                                {s.translations
+                                  .filter((tr) => tr.lang_code === 'fr')
+                                  .map((tr) => (
+                                    <p
+                                      key={tr.id}
+                                      className="text-lg font-semibold text-foreground"
+                                    >
+                                      {tr.text}
+                                    </p>
+                                  ))}
+                                {s.translations
+                                  .filter((tr) => tr.lang_code === 'en')
+                                  .map((tr) => (
+                                    <p
+                                      key={tr.id}
+                                      className="text-xs text-muted-foreground"
+                                    >
+                                      [EN] {tr.text}
+                                    </p>
+                                  ))}
+                              </div>
+                            ))}
+                            {selectedTranscribeEntry.notes && (
+                              <p className="text-xs text-muted-foreground">
+                                {selectedTranscribeEntry.notes}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Lecteur audio (lecture, 1x / 0,75x, boucle, réécoute) */}
+                          <TranscriptionAudioPlayer
+                            audio={selectedTranscribeAudio}
+                            playUrl={
+                              signedUrls[selectedTranscribeAudio.id] ??
+                              selectedTranscribeAudio.preview_url
+                            }
+                            loadingUrl={Boolean(
+                              loadingAudioIds[selectedTranscribeAudio.id],
+                            )}
+                            onRequestUrl={loadAudioPlaybackUrl}
+                            isFr={isFr}
+                          />
+
+                          {/* Écriture du mot + barre de caractères spéciaux */}
+                          <div className="space-y-2.5">
+                            <Label
+                              htmlFor="transcribe-headword"
+                              className="text-base font-semibold text-foreground"
+                            >
+                              {isFr ? 'Écriture du mot' : 'Written word'} *
+                            </Label>
+                            <Input
+                              ref={transcribeHeadwordRef}
+                              id="transcribe-headword"
+                              value={transcribeHeadword}
+                              onFocus={() =>
+                                setActiveTranscribeField('headword')
+                              }
+                              onKeyDown={handleTranscribeKeyDown}
+                              onChange={(e) =>
+                                setTranscribeHeadword(e.target.value)
+                              }
+                              className="font-target min-h-[52px] text-xl"
+                              placeholder={
+                                isFr
+                                  ? 'Écrivez le mot entendu…'
+                                  : 'Write the spoken word…'
+                              }
+                            />
+
+                            {transcribeDuplicateCandidates.length > 0 && (
+                              <p
+                                data-testid="transcribe-duplicate-warning"
+                                className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+                              >
+                                <AlertTriangle
+                                  className="h-4 w-4 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {isFr
+                                    ? `Ce mot existe déjà dans la langue : ${transcribeDuplicateCandidates
+                                        .map((d) => d.entry.headword)
+                                        .filter((hw): hw is string =>
+                                          Boolean(hw),
+                                        )
+                                        .join(', ')}`
+                                    : `Word already exists in this language: ${transcribeDuplicateCandidates
+                                        .map((d) => d.entry.headword)
+                                        .filter((hw): hw is string =>
+                                          Boolean(hw),
+                                        )
+                                        .join(', ')}`}
+                                </span>
+                              </p>
+                            )}
+
+                            {selectedLanguage && (
+                              <SpecialCharBar
+                                characters={selectedLanguage.special_chars}
+                                onInsert={handleInsertTranscribeChar}
+                              />
+                            )}
+                          </div>
+
+                          {/* Champs facultatifs Notes de ton et Prononciation */}
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                              <Label htmlFor="transcribe-tone-notes">
+                                {isFr
+                                  ? 'Notes de ton (facultatif)'
+                                  : 'Tone notes (optional)'}
+                              </Label>
+                              <Input
+                                id="transcribe-tone-notes"
+                                value={transcribeToneNotes}
+                                onKeyDown={handleTranscribeKeyDown}
+                                onChange={(e) =>
+                                  setTranscribeToneNotes(e.target.value)
+                                }
+                                className="min-h-[44px]"
+                                placeholder={
+                                  isFr
+                                    ? 'Ex. ton haut-bas'
+                                    : 'E.g. high-low tone'
+                                }
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <Label htmlFor="transcribe-ipa">
+                                {isFr
+                                  ? 'Prononciation (facultatif)'
+                                  : 'Pronunciation (optional)'}
+                              </Label>
+                              <Input
+                                ref={transcribeIpaRef}
+                                id="transcribe-ipa"
+                                value={transcribeIpa}
+                                onFocus={() => setActiveTranscribeField('ipa')}
+                                onKeyDown={handleTranscribeKeyDown}
+                                onChange={(e) =>
+                                  setTranscribeIpa(e.target.value)
+                                }
+                                className="font-target min-h-[44px]"
+                                placeholder="/.../"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Commentaire (obligatoire si rejet) */}
+                          <div className="space-y-1.5 border-t border-border pt-4">
+                            <Label htmlFor="transcribe-comment">
+                              {isFr
+                                ? 'Commentaire de révision (obligatoire pour rejeter)'
+                                : 'Review comment (required on rejection)'}
+                            </Label>
+                            <Input
+                              id="transcribe-comment"
+                              value={transcribeComment}
+                              onKeyDown={handleTranscribeKeyDown}
+                              onChange={(e) =>
+                                setTranscribeComment(e.target.value)
+                              }
+                              placeholder={
+                                isFr
+                                  ? 'Ex. audio inaudible ou hors sujet…'
+                                  : 'E.g. inaudible audio or off-topic…'
+                              }
+                            />
+                          </div>
+
+                          {/* Boutons d'action */}
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-testid="transcribe-skip-btn"
+                                disabled={
+                                  busyId === selectedTranscribeEntry.id
+                                }
+                                onClick={handleSkipTranscription}
+                                className="min-h-[44px]"
+                              >
+                                <SkipForward
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                                <span>{isFr ? 'Passer' : 'Skip'}</span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-testid="transcribe-reject-btn"
+                                disabled={
+                                  busyId === selectedTranscribeEntry.id
+                                }
+                                onClick={() => void handleRejectTranscription()}
+                                className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <XCircle
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                                <span>{isFr ? 'Rejeter' : 'Reject'}</span>
+                              </Button>
+                            </div>
+
+                            <Button
+                              type="submit"
+                              size="lg"
+                              data-testid="transcribe-validate-btn"
+                              disabled={busyId === selectedTranscribeEntry.id}
+                              className="min-h-[48px] w-full sm:w-auto font-semibold"
+                            >
+                              <CheckCircle2
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {isFr
+                                  ? isTouchDevice
+                                    ? 'Transcrire et valider'
+                                    : 'Transcrire et valider (Ctrl+Entrée)'
+                                  : isTouchDevice
+                                    ? 'Transcribe and validate'
+                                    : 'Transcribe and validate (Ctrl+Enter)'}
+                              </span>
+                            </Button>
+                          </div>
+                        </form>
+                      </CardContent>
+                    </Card>
+                  ) : null
+                }
+              />
+            )}
+          </section>
+        )}
+
         {/* 2. Audios en attente */}
         {activeTab === 'audios' && (
           <section
@@ -682,7 +1334,10 @@ export function ModerationPage() {
                                 )}
                               >
                                 <span className="font-target text-base font-semibold text-foreground">
-                                  {entry.headword}
+                                  {entry.headword ??
+                                    (isFr
+                                      ? 'Mot vocal à transcrire'
+                                      : 'Voice entry to transcribe')}
                                 </span>
                                 <span className="text-xs tabular-nums text-muted-foreground">
                                   {formatDurationMs(audio.duration_ms)} ·{' '}
@@ -712,7 +1367,10 @@ export function ModerationPage() {
                                   className="mr-2 inline h-4 w-4 text-primary"
                                   aria-hidden="true"
                                 />
-                                {entry.headword}
+                                {entry.headword ??
+                                  (isFr
+                                    ? 'Mot vocal à transcrire'
+                                    : 'Voice entry to transcribe')}
                               </CardTitle>
                               <span className="text-xs tabular-nums text-muted-foreground">
                                 {formatDurationMs(audio.duration_ms)} ·{' '}

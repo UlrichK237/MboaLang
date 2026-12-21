@@ -42,20 +42,59 @@ export const senseInputSchema = z.object({
   examples: z.array(exampleInputSchema).optional().default([]),
 });
 
-export const createEntrySchema = z.object({
-  language_id: z.string().min(1),
-  headword: nfcString.pipe(z.string().min(1, 'Le mot est requis').max(200)),
-  ipa: nfcString.pipe(z.string().max(200)).nullable().optional(),
-  tone_notes: nfcString.pipe(z.string().max(300)).nullable().optional(),
-  entry_type: z.enum(['word', 'phrase', 'expression', 'proverb']),
-  category_id: z.string().nullable().optional(),
-  variant: nfcString.pipe(z.string().max(120)).nullable().optional(),
-  forms: z.array(entryFormVariantSchema).optional().default([]),
-  notes: nfcString.pipe(z.string().max(1000)).nullable().optional(),
-  source: z.enum(['cahier', 'communauté', 'import']),
-  status: z.enum(['draft', 'pending', 'validated', 'rejected']).optional(),
-  senses: z.array(senseInputSchema).min(1, 'Au moins un sens est requis'),
-});
+const optionalNfcHeadword = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((val) => {
+    if (typeof val !== 'string') return null;
+    const normalized = normalizeNFC(val);
+    return normalized.length > 0 ? normalized : null;
+  })
+  .refine(
+    (val) => val === null || val.length <= 200,
+    'Le mot ne peut pas dépasser 200 caractères',
+  );
+
+export const createEntrySchema = z
+  .object({
+    language_id: z.string().min(1),
+    headword: optionalNfcHeadword,
+    needsTranscription: z.boolean().optional().default(false),
+    ipa: nfcString.pipe(z.string().max(200)).nullable().optional(),
+    tone_notes: nfcString.pipe(z.string().max(300)).nullable().optional(),
+    entry_type: z.enum(['word', 'phrase', 'expression', 'proverb']),
+    category_id: z.string().nullable().optional(),
+    variant: nfcString.pipe(z.string().max(120)).nullable().optional(),
+    forms: z.array(entryFormVariantSchema).optional().default([]),
+    notes: nfcString.pipe(z.string().max(1000)).nullable().optional(),
+    source: z.enum(['cahier', 'communauté', 'import']),
+    status: z.enum(['draft', 'pending', 'validated', 'rejected']).optional(),
+    senses: z.array(senseInputSchema).min(1, 'Au moins un sens est requis'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.needsTranscription) {
+      if (data.headword !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['headword'],
+          message:
+            'Une entrée déjà écrite ne doit pas être marquée à transcrire.',
+        });
+      }
+      if (data.status === 'validated') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['status'],
+          message: 'Impossible de publier une entrée sans mot écrit.',
+        });
+      }
+    } else if (data.headword === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['headword'],
+        message: 'Le mot est requis',
+      });
+    }
+  });
 
 export const audioUploadMetadataSchema = z.object({
   entry_id: z.string().min(1),
@@ -294,5 +333,19 @@ export const updateCategorySchema = z.object({
   ).optional(),
   name_en: nfcString.pipe(z.string().max(120)).optional(),
   parent_id: z.string().nullable().optional(),
+});
+
+export const createLanguagePromptSchema = z.object({
+  language_id: z.string().min(1),
+  text_fr: nfcString.pipe(
+    z.string().min(1, 'Le texte en français est obligatoire.').max(400),
+  ),
+  text_en: nfcString
+    .pipe(z.string().max(400))
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.trim().length > 0 ? v : null)),
+  category_id: z.string().nullable().optional().default(null),
+  position: z.number().int().min(0).max(100000).optional().default(0),
 });
 

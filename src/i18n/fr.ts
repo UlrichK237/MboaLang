@@ -4,6 +4,7 @@ export const fr = {
     home: 'Accueil',
     dictionary: 'Dictionnaire',
     contribute: 'Contribuer',
+    sayIt: 'Dis-le',
     proposeLanguage: 'Proposer une langue',
     myLanguages: 'Mes langues',
     quickEntry: 'Saisie rapide',
@@ -112,13 +113,15 @@ export const fr = {
     changeLanguage: 'Changer',
     wordInLanguage: (languageName?: string) =>
       languageName ? `Le mot en ${languageName}` : 'Le mot dans votre langue',
-    wordPlaceholder: 'Écrivez le mot ici…',
+    optionalWordBadge: 'facultatif',
+    wordOptionalHelper: "Si tu sais l'écrire, écris-le ici",
+    wordPlaceholder: "Si tu sais l'écrire, écris-le ici…",
     frenchMeaningLabel: 'Ce que ça veut dire en français',
     frenchMeaningPlaceholder: 'Ex. eau, bonjour, arbre…',
     voiceButton: 'Dire le mot à voix haute',
     voiceStopButton: 'Arrêter l’enregistrement',
     voiceRetryButton: 'Ré-enregistrer',
-    voiceOptionalHint: 'Facultatif · 30 secondes maximum',
+    voiceOptionalHint: 'Enregistre ta voix · 30 secondes maximum',
     voiceImportButton: 'Ou choisir un fichier audio',
     voiceConsentSummary:
       'En enregistrant, vous confirmez que la personne qui parle accepte de partager sa voix publiquement dans ce dictionnaire ouvert.',
@@ -144,11 +147,19 @@ export const fr = {
     thankYouTitle: 'Merci pour votre mot !',
     thankYouSynced:
       'Votre proposition a bien été envoyée pour relecture avant publication.',
+    thankYouVoiceOnly:
+      "Merci ! Ton mot est enregistré, l'équipe l'écrira avant de le publier.",
     thankYouOffline:
       'Votre proposition est enregistrée sur votre appareil et sera envoyée automatiquement dès le retour de la connexion.',
     addAnotherButton: 'Ajouter un autre mot',
     missingRequired:
-      'Veuillez écrire le mot et ce qu’il veut dire en français.',
+      'Enregistrez votre voix ou écrivez le mot, puis indiquez ce que ça veut dire en français.',
+    missingVoiceOrWord:
+      'Enregistrez votre voix ou écrivez le mot dans la langue.',
+    missingFrenchMeaning:
+      'Veuillez indiquer ce que ça veut dire en français.',
+    audioUploadFailed:
+      'L’envoi de l’enregistrement vocal a échoué. Votre mot n’a pas été créé ; réessayez.',
     examplePairRequired:
       'Pour ajouter un exemple, remplissez la phrase dans la langue et sa traduction en français.',
     signInRequired: 'Connectez-vous pour pouvoir envoyer votre mot.',
@@ -160,11 +171,43 @@ export const fr = {
     signInPromptSupabase:
       'Connectez-vous pour pouvoir envoyer un mot ou un enregistrement vocal.',
     guideTitle: 'Comment ça marche ?',
-    guideStep1: '1. Écrivez le mot et sa signification en français.',
-    guideStep2:
-      '2. Si vous le pouvez, prononcez le mot à voix haute avec l’accord de la personne qui parle.',
+    guideStep1:
+      '1. Appuyez sur le micro pour dire le mot à voix haute (ou écrivez-le si vous savez l’écrire).',
+    guideStep2: '2. Indiquez ce que le mot veut dire en français.',
     guideStep3:
       '3. Votre envoi fonctionne même sans réseau et part dès que vous êtes connecté.',
+  },
+  sayIt: {
+    kicker: 'Mode guidé à la voix',
+    titleForLanguage: (languageName?: string) =>
+      languageName ? `Dis-le en ${languageName}` : 'Dis-le dans ta langue',
+    subtitle:
+      'Écoutez ou lisez le mot en français puis enregistrez comment on le dit dans votre langue. Aucune écriture demandée.',
+    recordHint: 'Appuyez sur le micro et dites-le à voix haute · 30 s max',
+    nextButton: 'Suivant',
+    submittingButton: 'Enregistrement…',
+    skipButton: 'Je ne sais pas',
+    progressLabel: (current: number, total: number) =>
+      `Invite ${current} sur ${total}`,
+    emptyTitle: 'Aucune invite disponible pour le moment',
+    emptyDescription:
+      'Aucune invite n’a encore été ajoutée pour cette langue. Demandez à un responsable d’importer une liste d’invites ou ajoutez un mot librement.',
+    managePromptsLink: 'Importer des invites (Administration)',
+    freeContributeLink: 'Apporter un mot librement',
+    signInRequired:
+      'Connectez-vous pour enregistrer vos réponses vocales dans le mode guidé.',
+    completedTitle: 'Merci pour votre participation !',
+    completedSummary: (recorded: number, skipped: number) =>
+      `${recorded} réponse(s) vocale(s) enregistrée(s) et ${skipped} passée(s). L’équipe les écrira avant publication dans le dictionnaire.`,
+    completedOfflineNote:
+      'Certaines réponses sont en attente sur votre appareil et seront envoyées automatiquement dès le retour du réseau.',
+    restartButton: 'Recommencer la série',
+    browseDictionary: 'Voir le dictionnaire',
+    guideTitle: 'Comment ça marche ?',
+    guideStep1: '1. Lisez le mot ou la phrase en français.',
+    guideStep2: '2. Enregistrez votre voix puis touchez « Suivant ».',
+    guideStep3:
+      '3. Si vous ne savez pas comment le dire, touchez simplement « Je ne sais pas ».',
   },
 };
 

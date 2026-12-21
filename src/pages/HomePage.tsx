@@ -74,7 +74,11 @@ export function HomePage() {
               (rec) => rec.status === 'validated',
             );
             totalAudios += validatedRecs.length;
-            if (validatedRecs.length > 0) {
+            if (
+              validatedRecs.length > 0 &&
+              entry.headword &&
+              !entry.needsTranscription
+            ) {
               audioCandidates.push({entry, language: lang});
             }
           }
@@ -278,7 +282,7 @@ export function HomePage() {
 
                 <div className="flex flex-wrap items-baseline gap-3">
                   <h2 className="font-target text-2xl font-bold text-foreground sm:text-3xl">
-                    {wordOfDay.entry.headword}
+                    {wordOfDay.entry.headword ?? ''}
                   </h2>
                   {wordOfDayTranslation && (
                     <p className="text-base text-muted-foreground">

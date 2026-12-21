@@ -344,7 +344,10 @@ export function EntryDetailPage() {
             </div>
 
             <h1 className="font-target mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {entry.headword}
+              {entry.headword ??
+                (isFr
+                  ? 'Mot vocal à transcrire'
+                  : 'Voice entry to transcribe')}
             </h1>
 
             {(entry.ipa || entry.tone_notes) && (

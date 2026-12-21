@@ -17,6 +17,7 @@ function makeEntry(
     id,
     language_id: 'lang-exemple-1',
     headword: headword.normalize('NFC'),
+    needsTranscription: false,
     ipa: null,
     tone_notes: null,
     entry_type: 'word',

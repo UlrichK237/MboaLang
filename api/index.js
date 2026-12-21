@@ -85,37 +85,39 @@ function trigramSimilarity(a, b) {
 function rankAndFilterEntries(entries, rawQuery, searchFolding = {}) {
   const qRaw = normalizeNFC(rawQuery);
   if (!qRaw) {
-    return [...entries].sort((a, b) => a.headword.localeCompare(b.headword));
+    return [...entries].sort(
+      (a, b) => (a.headword ?? "").localeCompare(b.headword ?? "")
+    );
   }
   const qLower = qRaw.toLowerCase();
   const qFolded = foldForSearch(qRaw, searchFolding);
   const scored = [];
   for (const entry of entries) {
-    const hwNfc = normalizeNFC(entry.headword);
+    const hwNfc = entry.headword ? normalizeNFC(entry.headword) : "";
     const hwLower = hwNfc.toLowerCase();
-    const hwFolded = entry.headword_folded || foldForSearch(hwNfc, searchFolding);
+    const hwFolded = entry.headword_folded || (hwNfc ? foldForSearch(hwNfc, searchFolding) : "");
     const translations = entry.senses.flatMap((s) => s.translations);
     const trNfcs = translations.map((tr) => normalizeNFC(tr.text));
     const trLowers = trNfcs.map((t) => t.toLowerCase());
     const trFoldeds = translations.map(
       (tr) => tr.text_folded || foldForSearch(tr.text, searchFolding)
     );
-    const exactNfc = hwNfc === qRaw || trNfcs.includes(qRaw);
-    const exactCaseFolded = hwLower === qLower || trLowers.includes(qLower);
+    const exactNfc = hwNfc !== "" && hwNfc === qRaw || trNfcs.includes(qRaw);
+    const exactCaseFolded = hwLower !== "" && hwLower === qLower || trLowers.includes(qLower);
     let rank = null;
     if (exactNfc || exactCaseFolded) {
       rank = 1;
-    } else if (hwLower.startsWith(qLower) || trLowers.some((t) => t.startsWith(qLower))) {
+    } else if (hwLower !== "" && hwLower.startsWith(qLower) || trLowers.some((t) => t.startsWith(qLower))) {
       rank = 2;
-    } else if (hwFolded === qFolded || trFoldeds.includes(qFolded)) {
+    } else if (hwFolded !== "" && hwFolded === qFolded || trFoldeds.includes(qFolded)) {
       rank = 3;
-    } else if (hwFolded.includes(qFolded) || trFoldeds.some((t) => t.includes(qFolded))) {
+    } else if (hwFolded !== "" && qFolded !== "" && hwFolded.includes(qFolded) || trFoldeds.some((t) => t.includes(qFolded))) {
       rank = 4;
     }
     const stripExampleTag = (val) => val.replace(/\[exemple\]\s*/gi, "").trim();
     const qFuzzy = stripExampleTag(qFolded);
     const sim = qFuzzy ? Math.max(
-      trigramSimilarity(stripExampleTag(hwFolded), qFuzzy),
+      hwFolded ? trigramSimilarity(stripExampleTag(hwFolded), qFuzzy) : 0,
       ...trFoldeds.map(
         (t) => trigramSimilarity(stripExampleTag(t), qFuzzy)
       ),
@@ -133,7 +135,7 @@ function rankAndFilterEntries(entries, rawQuery, searchFolding = {}) {
     if (Math.abs(a.similarity - b.similarity) > 1e-3) {
       return b.similarity - a.similarity;
     }
-    return a.entry.headword.localeCompare(b.entry.headword);
+    return (a.entry.headword ?? "").localeCompare(b.entry.headword ?? "");
   }).map((s) => s.entry);
 }
 var init_search = __esm({
@@ -187,9 +189,18 @@ var senseInputSchema = z.object({
   translations: z.array(translationInputSchema).min(1, "Au moins une traduction est requise par sens"),
   examples: z.array(exampleInputSchema).optional().default([])
 });
+var optionalNfcHeadword = z.union([z.string(), z.null(), z.undefined()]).transform((val) => {
+  if (typeof val !== "string") return null;
+  const normalized = normalizeNFC(val);
+  return normalized.length > 0 ? normalized : null;
+}).refine(
+  (val) => val === null || val.length <= 200,
+  "Le mot ne peut pas d\xE9passer 200 caract\xE8res"
+);
 var createEntrySchema = z.object({
   language_id: z.string().min(1),
-  headword: nfcString.pipe(z.string().min(1, "Le mot est requis").max(200)),
+  headword: optionalNfcHeadword,
+  needsTranscription: z.boolean().optional().default(false),
   ipa: nfcString.pipe(z.string().max(200)).nullable().optional(),
   tone_notes: nfcString.pipe(z.string().max(300)).nullable().optional(),
   entry_type: z.enum(["word", "phrase", "expression", "proverb"]),
@@ -200,6 +211,29 @@ var createEntrySchema = z.object({
   source: z.enum(["cahier", "communaut\xE9", "import"]),
   status: z.enum(["draft", "pending", "validated", "rejected"]).optional(),
   senses: z.array(senseInputSchema).min(1, "Au moins un sens est requis")
+}).superRefine((data, ctx) => {
+  if (data.needsTranscription) {
+    if (data.headword !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["headword"],
+        message: "Une entr\xE9e d\xE9j\xE0 \xE9crite ne doit pas \xEAtre marqu\xE9e \xE0 transcrire."
+      });
+    }
+    if (data.status === "validated") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["status"],
+        message: "Impossible de publier une entr\xE9e sans mot \xE9crit."
+      });
+    }
+  } else if (data.headword === null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["headword"],
+      message: "Le mot est requis"
+    });
+  }
 });
 var audioUploadMetadataSchema = z.object({
   entry_id: z.string().min(1),
@@ -367,6 +401,7 @@ function findDuplicateCandidates(headword, entries, searchFolding = {}) {
   const folded = foldForSearch(normalized, searchFolding);
   const results = [];
   for (const entry of entries) {
+    if (!entry.headword) continue;
     if (normalizeNFC(entry.headword) === normalized) {
       results.push({ entry, matchType: "exact" });
       continue;
@@ -690,6 +725,8 @@ async function executeBulkImport(params) {
     categories: catRows ?? [],
     existingEntries: (existingRows ?? []).map((e) => ({
       ...e,
+      headword: typeof e.headword === "string" ? e.headword : null,
+      needsTranscription: Boolean(e.needs_transcription),
       senses: [],
       audio_recordings: [],
       forms: []
@@ -833,6 +870,7 @@ async function executeBulkImport(params) {
 
 // server/moderation.ts
 import { z as z3 } from "zod";
+init_unicode();
 var moderationDecisionSchema = z3.object({
   decision: z3.enum(["approved", "rejected"]),
   comment: z3.string().trim().max(500).optional()
@@ -842,6 +880,13 @@ var moderateEntryRequestSchema = moderationDecisionSchema.extend({
 });
 var moderateAudioRequestSchema = moderationDecisionSchema.extend({
   audio_id: z3.string().min(1)
+});
+var transcribeEntryRequestSchema = z3.object({
+  entry_id: z3.string().min(1),
+  headword: z3.string().trim().min(1, "L\u2019\xE9criture du mot est requise.").max(200),
+  tone_notes: z3.string().trim().max(200).nullable().optional(),
+  ipa: z3.string().trim().max(200).nullable().optional(),
+  comment: z3.string().trim().max(500).optional()
 });
 var updateGlobalRoleRequestSchema = z3.object({
   target_user_id: z3.string().min(1),
@@ -866,7 +911,7 @@ async function executeEntryModeration(params) {
       }
     };
   }
-  const { data: entryRow, error: entryErr } = await params.userClient.from("entries").select("id, language_id, status").eq("id", entry_id).maybeSingle();
+  const { data: entryRow, error: entryErr } = await params.userClient.from("entries").select("id, language_id, status, headword, needs_transcription").eq("id", entry_id).maybeSingle();
   if (entryErr || !entryRow) {
     return { statusCode: 404, payload: { error: "Entr\xE9e introuvable." } };
   }
@@ -878,6 +923,14 @@ async function executeEntryModeration(params) {
       statusCode: 403,
       payload: {
         error: "Acc\xE8s refus\xE9 : r\xF4le mod\xE9rateur ou responsable requis pour cette langue."
+      }
+    };
+  }
+  if (decision === "approved" && (entryRow.needs_transcription || !entryRow.headword)) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: "Impossible de publier une entr\xE9e sans mot \xE9crit."
       }
     };
   }
@@ -1018,6 +1071,121 @@ async function executeAudioModeration(params) {
     }
   };
 }
+async function executeEntryTranscription(params) {
+  const parsed = transcribeEntryRequestSchema.safeParse(params.body);
+  if (!parsed.success) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: parsed.error.issues[0]?.message ?? "Requ\xEAte de transcription invalide."
+      }
+    };
+  }
+  const { entry_id, headword, tone_notes, ipa, comment } = parsed.data;
+  const normalizedHeadword = normalizeNFC(headword);
+  if (!normalizedHeadword) {
+    return {
+      statusCode: 400,
+      payload: { error: "L\u2019\xE9criture du mot est requise." }
+    };
+  }
+  if (containsExampleMarker(normalizedHeadword) || containsExampleMarker(tone_notes) || containsExampleMarker(ipa)) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: "Op\xE9ration bloqu\xE9e : les donn\xE9es factices [EXEMPLE] ne sont pas autoris\xE9es en production."
+      }
+    };
+  }
+  const { data: entryRow, error: entryErr } = await params.userClient.from("entries").select("id, language_id, status, needs_transcription").eq("id", entry_id).maybeSingle();
+  if (entryErr || !entryRow) {
+    return { statusCode: 404, payload: { error: "Entr\xE9e introuvable." } };
+  }
+  if (!isLanguageStaff(params.roleCtx, entryRow.language_id, [
+    "moderator",
+    "steward"
+  ])) {
+    return {
+      statusCode: 403,
+      payload: {
+        error: "Acc\xE8s refus\xE9 : r\xF4le mod\xE9rateur ou responsable requis pour transcrire cette langue."
+      }
+    };
+  }
+  if (entryRow.status === "validated" && !entryRow.needs_transcription) {
+    return {
+      statusCode: 400,
+      payload: { error: "Cette entr\xE9e est d\xE9j\xE0 valid\xE9e." }
+    };
+  }
+  const { data: audioRows, error: audioFetchErr } = await params.userClient.from("audio_recordings").select("id, status").eq("entry_id", entry_id);
+  if (audioFetchErr || !audioRows || audioRows.length === 0) {
+    return {
+      statusCode: 400,
+      payload: {
+        error: "Au moins un enregistrement audio est requis pour transcrire cette entr\xE9e."
+      }
+    };
+  }
+  const reviewComment = comment?.trim() || "Transcription et validation";
+  for (const audio of audioRows) {
+    if (audio.status === "pending") {
+      const audioRes = await executeAudioModeration({
+        userClient: params.userClient,
+        serviceClientFactory: params.serviceClientFactory,
+        actorId: params.actorId,
+        roleCtx: params.roleCtx,
+        body: {
+          audio_id: audio.id,
+          decision: "approved",
+          comment: reviewComment
+        }
+      });
+      if (audioRes.statusCode !== 200) {
+        return audioRes;
+      }
+    }
+  }
+  const nextIpa = ipa && ipa.trim() ? normalizeNFC(ipa) : null;
+  const nextToneNotes = tone_notes && tone_notes.trim() ? normalizeNFC(tone_notes) : null;
+  const { data: updatedEntry, error: updateErr } = await params.userClient.from("entries").update({
+    headword: normalizedHeadword,
+    needs_transcription: false,
+    status: "validated",
+    validated_by: params.actorId,
+    ipa: nextIpa,
+    tone_notes: nextToneNotes,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  }).eq("id", entry_id).select("*").single();
+  if (updateErr || !updatedEntry) {
+    return {
+      statusCode: 500,
+      payload: { error: "Impossible de mettre \xE0 jour l\u2019entr\xE9e transcrite." }
+    };
+  }
+  const { data: reviewRow, error: reviewErr } = await params.userClient.from("reviews").insert({
+    target_type: "entry",
+    target_id: entry_id,
+    reviewer_id: params.actorId,
+    decision: "approved",
+    comment: reviewComment
+  }).select("*").single();
+  if (reviewErr) {
+    return {
+      statusCode: 500,
+      payload: {
+        error: "Entr\xE9e transcrite, mais \xE9chec du journal de r\xE9vision."
+      }
+    };
+  }
+  return {
+    statusCode: 200,
+    payload: {
+      entry: updatedEntry,
+      review: reviewRow
+    }
+  };
+}
 async function executeGlobalRoleUpdate(params) {
   const parsed = updateGlobalRoleRequestSchema.safeParse(params.body);
   if (!parsed.success) {
@@ -1052,7 +1220,7 @@ function escapeHtmlAttr(value) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 function buildEntryOpenGraphMeta(entry, language, canonicalUrl, imageUrl = "/og-image.png") {
-  if (!entry || entry.status !== "validated") {
+  if (!entry || entry.status !== "validated" || entry.needsTranscription || !entry.headword) {
     return {
       title: "MboaLang \u2014 Dictionnaire collaboratif multi-langues",
       description: "Plateforme lexicale collaborative pour documenter, pr\xE9server et partager les langues locales avec audio.",
@@ -1376,6 +1544,7 @@ var INITIAL_EXAMPLE_ENTRIES = [
     language_id: "lang-exemple-1",
     headword: normalizeNFC("[EXEMPLE] mot-1"),
     headword_folded: foldForSearch("[EXEMPLE] mot-1"),
+    needsTranscription: false,
     ipa: null,
     tone_notes: "[EXEMPLE] note tonale fictive",
     entry_type: "word",
@@ -1430,6 +1599,7 @@ var INITIAL_EXAMPLE_ENTRIES = [
     language_id: "lang-exemple-1",
     headword: normalizeNFC("[EXEMPLE] proposition-1"),
     headword_folded: foldForSearch("[EXEMPLE] proposition-1"),
+    needsTranscription: false,
     ipa: null,
     tone_notes: "[EXEMPLE] \xE0 relire par un mod\xE9rateur",
     entry_type: "word",
@@ -1623,7 +1793,7 @@ var LocalPreviewRepository = class {
     if (parsed.search_folding !== void 0) {
       for (const entry of this.entries) {
         if (entry.language_id !== id) continue;
-        entry.headword_folded = foldForSearch(entry.headword, nextFolding);
+        entry.headword_folded = entry.headword ? foldForSearch(entry.headword, nextFolding) : "";
         for (const sense of entry.senses) {
           for (const tr of sense.translations) {
             tr.text_folded = foldForSearch(tr.text, nextFolding);
@@ -1757,13 +1927,14 @@ var LocalPreviewRepository = class {
     const folding = lang?.search_folding ?? {};
     const filtered = this.entries.filter((entry) => {
       if (entry.language_id !== options.languageId) return false;
-      if (!options.includeNonValidated && entry.status !== "validated") {
+      if (!options.includeNonValidated && (entry.status !== "validated" || entry.needsTranscription || entry.headword === null)) {
         return false;
       }
       if (options.categoryId && entry.category_id !== options.categoryId) {
         return false;
       }
       if (options.letter) {
+        if (!entry.headword) return false;
         const first = foldForSearch(entry.headword.slice(0, 1), folding);
         if (first !== foldForSearch(options.letter, folding)) return false;
       }
@@ -1771,7 +1942,9 @@ var LocalPreviewRepository = class {
     });
     const { rankAndFilterEntries: rankAndFilterEntries2 } = await Promise.resolve().then(() => (init_search(), search_exports));
     return structuredClone(
-      options.query ? rankAndFilterEntries2(filtered, options.query, folding) : filtered.sort((a, b) => a.headword.localeCompare(b.headword))
+      options.query ? rankAndFilterEntries2(filtered, options.query, folding) : filtered.sort(
+        (a, b) => (a.headword ?? "").localeCompare(b.headword ?? "")
+      )
     );
   }
   async getEntryById(id) {
@@ -1781,6 +1954,9 @@ var LocalPreviewRepository = class {
   async createEntry(input) {
     const parsed = createEntrySchema.parse(input);
     const lang = this.languages.find((l) => l.id === parsed.language_id);
+    if (parsed.status === "validated" && (parsed.needsTranscription || parsed.headword === null)) {
+      throw new Error("Impossible de publier une entr\xE9e sans mot \xE9crit.");
+    }
     if (parsed.status === "validated" && this.actor.globalRole !== "admin" && lang?.status !== "active") {
       throw new Error(
         "Une langue en attente de validation ne peut pas recevoir d'entr\xE9es publi\xE9es directement par un non-administrateur."
@@ -1793,7 +1969,8 @@ var LocalPreviewRepository = class {
       id: entryId,
       language_id: parsed.language_id,
       headword: parsed.headword,
-      headword_folded: foldForSearch(parsed.headword, folding),
+      headword_folded: parsed.headword ? foldForSearch(parsed.headword, folding) : "",
+      needsTranscription: parsed.needsTranscription,
       ipa: parsed.ipa ?? null,
       tone_notes: parsed.tone_notes ?? null,
       entry_type: parsed.entry_type,
@@ -1836,6 +2013,9 @@ var LocalPreviewRepository = class {
     };
     this.entries.unshift(entry);
     return structuredClone(entry);
+  }
+  async deleteEntry(id) {
+    this.entries = this.entries.filter((e) => e.id !== id);
   }
   async attachAudio(input) {
     const validated = audioUploadMetadataSchema.parse({
@@ -1885,6 +2065,9 @@ var LocalPreviewRepository = class {
     if (!target) {
       throw new Error("Entr\xE9e introuvable.");
     }
+    if (input.decision === "approved" && (target.needsTranscription || target.headword === null)) {
+      throw new Error("Impossible de publier une entr\xE9e sans mot \xE9crit.");
+    }
     target.status = input.decision === "approved" ? "validated" : "rejected";
     target.validated_by = input.decision === "approved" ? "local-preview-moderator" : null;
     target.updated_at = (/* @__PURE__ */ new Date()).toISOString();
@@ -1926,6 +2109,55 @@ var LocalPreviewRepository = class {
     }
     throw new Error("Enregistrement audio introuvable.");
   }
+  async transcribeEntry(input) {
+    const normalizedHeadword = normalizeNFC(input.headword ?? "");
+    if (!normalizedHeadword) {
+      throw new Error("L\u2019\xE9criture du mot est requise.");
+    }
+    const target = this.entries.find((e) => e.id === input.entryId);
+    if (!target) {
+      throw new Error("Entr\xE9e introuvable.");
+    }
+    if (target.audio_recordings.length === 0) {
+      throw new Error(
+        "Au moins un enregistrement audio est requis pour transcrire cette entr\xE9e."
+      );
+    }
+    const reviewComment = input.comment?.trim() || "Transcription et validation";
+    for (const rec of target.audio_recordings) {
+      if (rec.status === "pending") {
+        await this.moderateAudio({
+          audioId: rec.id,
+          decision: "approved",
+          comment: reviewComment
+        });
+      }
+    }
+    const lang = this.languages.find((l) => l.id === target.language_id);
+    const folding = lang?.search_folding ?? {};
+    target.headword = normalizedHeadword;
+    target.headword_folded = foldForSearch(normalizedHeadword, folding);
+    target.needsTranscription = false;
+    target.status = "validated";
+    target.validated_by = "local-preview-moderator";
+    if (input.toneNotes !== void 0) {
+      target.tone_notes = input.toneNotes?.trim() ? normalizeNFC(input.toneNotes) : null;
+    }
+    if (input.ipa !== void 0) {
+      target.ipa = input.ipa?.trim() ? normalizeNFC(input.ipa) : null;
+    }
+    target.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+    this.reviews.unshift({
+      id: `rev-${crypto.randomUUID()}`,
+      target_type: "entry",
+      target_id: target.id,
+      reviewer_id: "local-preview-moderator",
+      decision: "approved",
+      comment: reviewComment,
+      created_at: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    return structuredClone(target);
+  }
   async getAdminStats(languageId) {
     const scoped = languageId ? this.entries.filter((e) => e.language_id === languageId) : this.entries;
     const validatedEntries = scoped.filter(
@@ -1963,7 +2195,7 @@ var LocalPreviewRepository = class {
 // src/lib/lexicon/supabase-repository.ts
 init_unicode();
 var ENTRY_SELECT = `
-  id, language_id, headword, headword_folded, ipa, tone_notes,
+  id, language_id, headword, headword_folded, needs_transcription, ipa, tone_notes,
   entry_type, category_id, variant, forms, notes, source, status,
   created_by, validated_by, created_at, updated_at,
   senses (
@@ -1978,6 +2210,18 @@ var ENTRY_SELECT = `
     status, created_by, created_at
   )
 `;
+function normalizeEntryRow(raw) {
+  const { needs_transcription, senses, forms, audio_recordings, ...rest } = raw;
+  const typedSenses = Array.isArray(senses) ? senses : [];
+  return {
+    ...rest,
+    headword: typeof rest.headword === "string" ? rest.headword : null,
+    needsTranscription: Boolean(needs_transcription),
+    forms: Array.isArray(forms) ? forms : [],
+    senses: [...typedSenses].sort((a, b) => a.position - b.position),
+    audio_recordings: Array.isArray(audio_recordings) ? audio_recordings : []
+  };
+}
 var LANGUAGE_SELECT = "id, code, name, native_name, country, region, description, special_chars, search_folding, license, status, created_by";
 var SupabaseLexiconRepository = class {
   constructor(client) {
@@ -2226,36 +2470,28 @@ var SupabaseLexiconRepository = class {
         if (orderedIds.length === 0) return [];
         const { data: fullRows, error: fullErr } = await this.client.from("entries").select(ENTRY_SELECT).in("id", orderedIds);
         if (!fullErr && Array.isArray(fullRows)) {
-          const map = new Map(
-            fullRows.map((e) => [
-              e.id,
-              {
-                ...e,
-                senses: [...e.senses ?? []].sort(
-                  (a, b) => a.position - b.position
-                )
-              }
-            ])
+          const normalizedRows = fullRows.map(normalizeEntryRow).filter(
+            (e) => options.includeNonValidated || !e.needsTranscription && e.headword !== null
           );
+          const map = new Map(normalizedRows.map((e) => [e.id, e]));
           return orderedIds.map((id) => map.get(id)).filter((e) => Boolean(e));
         }
       }
     }
     let query = this.client.from("entries").select(ENTRY_SELECT).eq("language_id", options.languageId);
     if (!options.includeNonValidated) {
-      query = query.eq("status", "validated");
+      query = query.eq("status", "validated").eq("needs_transcription", false).not("headword", "is", null);
     }
     if (options.categoryId) {
       query = query.eq("category_id", options.categoryId);
     }
-    const { data, error } = await query.order("headword", { ascending: true }).limit(100);
+    const { data, error } = await query.order("headword", { ascending: true, nullsFirst: false }).limit(options.includeNonValidated ? 500 : 100);
     if (error) {
       throw new Error("Erreur lors de la recherche dans le dictionnaire.");
     }
-    const entries = (data ?? []).map((entry) => ({
-      ...entry,
-      senses: [...entry.senses ?? []].sort((a, b) => a.position - b.position)
-    }));
+    const entries = (data ?? []).map(
+      normalizeEntryRow
+    );
     const qRaw = options.query ? normalizeNFC(options.query) : "";
     if (!qRaw && !options.letter) {
       return entries;
@@ -2263,7 +2499,7 @@ var SupabaseLexiconRepository = class {
     const { data: langRow } = await this.client.from("languages").select("search_folding").eq("id", options.languageId).maybeSingle();
     const folding = langRow?.search_folding ?? {};
     const byLetter = options.letter ? entries.filter(
-      (entry) => foldForSearch(entry.headword.slice(0, 1), folding) === foldForSearch(options.letter, folding)
+      (entry) => Boolean(entry.headword) && foldForSearch(entry.headword.slice(0, 1), folding) === foldForSearch(options.letter, folding)
     ) : entries;
     if (!qRaw) return byLetter;
     const { rankAndFilterEntries: rankAndFilterEntries2 } = await Promise.resolve().then(() => (init_search(), search_exports));
@@ -2274,7 +2510,7 @@ var SupabaseLexiconRepository = class {
     if (error) {
       throw new Error("Impossible de charger l\u2019entr\xE9e.");
     }
-    return data ?? null;
+    return data ? normalizeEntryRow(data) : null;
   }
   async createEntry(input) {
     const parsed = createEntrySchema.parse(input);
@@ -2289,6 +2525,7 @@ var SupabaseLexiconRepository = class {
     const { data: insertedEntry, error: entryError } = await this.client.from("entries").insert({
       language_id: parsed.language_id,
       headword: parsed.headword,
+      needs_transcription: parsed.needsTranscription,
       ipa: parsed.ipa ?? null,
       tone_notes: parsed.tone_notes ?? null,
       entry_type: parsed.entry_type,
@@ -2345,6 +2582,12 @@ var SupabaseLexiconRepository = class {
       throw new Error("Entr\xE9e cr\xE9\xE9e introuvable apr\xE8s insertion.");
     }
     return created;
+  }
+  async deleteEntry(id) {
+    const { error } = await this.client.from("entries").delete().eq("id", id);
+    if (error) {
+      throw new Error("Impossible de supprimer l\u2019entr\xE9e.");
+    }
   }
   async attachAudio(input) {
     assertNoExampleDataInProduction(
@@ -2410,7 +2653,7 @@ var SupabaseLexiconRepository = class {
       throw new Error(body.error ?? "\xC9chec de mod\xE9ration de l\u2019entr\xE9e.");
     }
     const full = await this.getEntryById(input.entryId);
-    return full ?? body.entry;
+    return full ?? normalizeEntryRow(body.entry);
   }
   async moderateAudio(input) {
     const {
@@ -2437,6 +2680,37 @@ var SupabaseLexiconRepository = class {
       throw new Error(body.error ?? "\xC9chec de mod\xE9ration audio.");
     }
     return body.recording;
+  }
+  async transcribeEntry(input) {
+    const {
+      data: { session }
+    } = await this.client.auth.getSession();
+    const token = input.accessToken ?? session?.access_token;
+    if (!token) {
+      throw new Error("Authentification requise pour transcrire et valider.");
+    }
+    const res = await fetch("/api/moderation/transcribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        entry_id: input.entryId,
+        headword: input.headword,
+        tone_notes: input.toneNotes ?? null,
+        ipa: input.ipa ?? null,
+        comment: input.comment
+      })
+    });
+    const body = await res.json();
+    if (!res.ok || !body.entry) {
+      throw new Error(
+        body.error ?? "\xC9chec de transcription et validation de l\u2019entr\xE9e."
+      );
+    }
+    const full = await this.getEntryById(input.entryId);
+    return full ?? normalizeEntryRow(body.entry);
   }
   async getAdminStats(languageId) {
     let entriesQuery = this.client.from("entries").select("id, status, audio_recordings(id, status)");
@@ -2499,7 +2773,7 @@ async function resolveEntryAndLanguage(entryId) {
   const anon = createAnonSupabaseClient();
   const repo = new SupabaseLexiconRepository(anon);
   const entry = await repo.getEntryById(entryId);
-  if (!entry || entry.status !== "validated") {
+  if (!entry || entry.status !== "validated" || entry.needsTranscription || !entry.headword) {
     return { entry: null, language: null };
   }
   const langs = await repo.listLanguages();
@@ -2565,14 +2839,14 @@ async function processAudioUpload(params) {
       }
     };
   }
-  const { data: entryRow, error: entryErr } = await userClient.from("entries").select("id, language_id").eq("id", validated.entry_id).maybeSingle();
+  const { data: entryRow, error: entryErr } = await userClient.from("entries").select("id, language_id, needs_transcription").eq("id", validated.entry_id).maybeSingle();
   if (entryErr || !entryRow) {
     return {
       statusCode: 404,
       payload: { error: "Entr\xE9e lexicale introuvable ou inaccessible." }
     };
   }
-  const publishDirectly = Boolean(rawMeta.publish_directly) && isLanguageStaff(roleCtx, entryRow.language_id, ["moderator", "steward"]);
+  const publishDirectly = Boolean(rawMeta.publish_directly) && !entryRow.needs_transcription && isLanguageStaff(roleCtx, entryRow.language_id, ["moderator", "steward"]);
   const bucket = publishDirectly ? "audio-validated" : "audio-pending";
   const status = publishDirectly ? "validated" : "pending";
   const ext = extensionForMime(validated.mime_type);
@@ -2871,6 +3145,28 @@ function createApp(options = {}) {
       res.status(result.statusCode).json(result.payload);
     } catch {
       res.status(500).json({ error: "Erreur serveur lors de la mod\xE9ration audio." });
+    }
+  });
+  app2.post("/api/moderation/transcribe", requireAuth, async (req, res) => {
+    if (!req.auth || !req.supabase) {
+      res.status(401).json({ error: "Authentification requise." });
+      return;
+    }
+    try {
+      const result = await executeEntryTranscription({
+        userClient: req.supabase,
+        serviceClientFactory: () => createPrivilegedServiceClient("promote-audio-bucket"),
+        actorId: req.auth.user.id,
+        roleCtx: {
+          userId: req.auth.user.id,
+          globalRole: req.auth.globalRole,
+          memberships: req.auth.memberships
+        },
+        body: req.body
+      });
+      res.status(result.statusCode).json(result.payload);
+    } catch {
+      res.status(500).json({ error: "Erreur serveur lors de la transcription." });
     }
   });
   app2.post("/api/admin/roles", requireAuth, async (req, res) => {
