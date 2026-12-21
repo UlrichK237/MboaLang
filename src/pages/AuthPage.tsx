@@ -49,6 +49,7 @@ export function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const safeRedirect = getSafeRedirectPath(searchParams.get('redirect'));
+  const destination = safeRedirect ?? '/dictionnaire';
 
   const {
     mode,
@@ -77,10 +78,9 @@ export function AuthPage() {
   const showDevPreviewSwitcher = mode === 'local-preview' && !import.meta.env.PROD;
 
   useEffect(() => {
-    if (mode === 'supabase' && userId && safeRedirect) {
-      navigate(safeRedirect, {replace: true});
-    }
-  }, [mode, userId, safeRedirect, navigate]);
+  if (mode === 'supabase' && userId) {
+    navigate(destination, {replace: true, state: {welcome: true}});}
+  }, [mode, userId, destination, navigate]);
 
   const {
     register,
@@ -114,9 +114,7 @@ export function AuthPage() {
         await signInWithEmail(values.email, values.password);
         setPendingConfirmationEmail(null);
         setFeedback(isFr ? 'Connexion réussie.' : 'Signed in.');
-        if (safeRedirect) {
-          navigate(safeRedirect, {replace: true});
-        }
+        navigate(destination, {replace: true, state: {welcome: true}});
       } else {
         const result = await signUpWithEmail(
           values.email,
@@ -132,9 +130,7 @@ export function AuthPage() {
           );
         } else {
           setFeedback(isFr ? 'Compte créé et connecté.' : 'Account created.');
-          if (safeRedirect) {
-            navigate(safeRedirect, {replace: true});
-          }
+          navigate(destination, {replace: true, state: {welcome: true}});
         }
       }
     } catch (err) {
