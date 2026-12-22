@@ -17,6 +17,7 @@ import type {ThemeMode} from '@/src/hooks/useTheme';
 import {useI18n} from '@/src/i18n';
 import {canProposeLanguage} from '@/src/lib/lexicon/permissions';
 import type {GlobalRole} from '@/src/lib/lexicon/types';
+import {MobileBottomNav} from '@/src/components/MobileBottomNav';
 import {cn} from '@/src/lib/utils';
 
 interface LayoutShellProps {
@@ -235,6 +236,9 @@ export function LayoutShell({
             aria-label="Navigation principale"
             className="hidden items-center gap-3 md:flex lg:gap-6"
           >
+            <NavLink to="/" end className={navLinkClass}>
+              {t.nav.home}
+            </NavLink>
             <NavLink to="/dictionnaire" className={navLinkClass}>
               {t.nav.dictionary}
             </NavLink>
@@ -511,6 +515,14 @@ export function LayoutShell({
                 </h2>
                 <div className="mt-2 space-y-1">
                   <NavLink
+                    to="/"
+                    end
+                    className={drawerLinkClass}
+                    onClick={() => setMobileDrawerOpen(false)}
+                  >
+                    <span className="truncate">{t.nav.home}</span>
+                  </NavLink>
+                  <NavLink
                     to="/dictionnaire"
                     className={drawerLinkClass}
                     onClick={() => setMobileDrawerOpen(false)}
@@ -721,7 +733,7 @@ export function LayoutShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className={cn(SHELL_CONTAINER_CLASS, 'flex-1 pb-12 pt-8 outline-none')}
+        className={cn(SHELL_CONTAINER_CLASS, 'flex-1 pb-12 pt-8 outline-none max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]')}
       >
         {children}
       </main>
@@ -786,6 +798,7 @@ export function LayoutShell({
           </div>
         </div>
       </footer>
+      <MobileBottomNav />
     </div>
   );
 }

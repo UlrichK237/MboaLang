@@ -7,8 +7,8 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import React, {useEffect, useState} from 'react';
-import {Link, useNavigate} from 'react-router-dom';
+import React, {useEffect, useRef, useState} from 'react';
+import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {GridLayout} from '@/src/components/layout';
 import {Button} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
@@ -31,6 +31,22 @@ export function HomePage() {
   const {t, locale, toggleLocale} = useI18n();
   const isFr = locale === 'fr';
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Bandeau de bienvenue après connexion : il disparaît tout seul et ne revient pas au rechargement.
+  const [showWelcome, setShowWelcome] = useState(
+    Boolean((location.state as {welcome?: boolean} | null)?.welcome),
+  );
+  const welcomeCleared = useRef(false);
+  useEffect(() => {
+    if (!showWelcome) return;
+    if (!welcomeCleared.current) {
+      welcomeCleared.current = true;
+      navigate(location.pathname, {replace: true, state: null});
+    }
+    const timer = window.setTimeout(() => setShowWelcome(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [showWelcome, navigate, location.pathname]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -152,6 +168,25 @@ export function HomePage() {
 
   return (
     <div className="w-full space-y-8">
+    {showWelcome && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/10 p-4 text-lg font-medium"
+        >
+          <p>
+            {isFr
+              ? 'Bienvenue ! Vous êtes connecté.'
+              : 'Welcome! You are signed in.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowWelcome(false)}
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-lg border border-border bg-background px-4 text-base font-medium hover:bg-muted"
+          >
+            {t.actions.close}
+          </button>
+        </div>
+      )}
       <section className="grid gap-8 border-b border-border pb-8 lg:grid-cols-12 lg:items-center">
         <div className="space-y-6 lg:col-span-8">
           <div className="flex items-center justify-between gap-3">

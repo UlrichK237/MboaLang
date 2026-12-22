@@ -49,7 +49,7 @@ export function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const safeRedirect = getSafeRedirectPath(searchParams.get('redirect'));
-  const destination = safeRedirect ?? '/dictionnaire';
+  const destination = safeRedirect ?? '/';
 
   const {
     mode,
