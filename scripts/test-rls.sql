@@ -948,7 +948,8 @@ BEGIN
 
   SELECT count(*) INTO v_contrib_read_count
   FROM public.language_prompts
-  WHERE language_id = v_lang_id;
+  WHERE language_id = v_lang_id
+    AND id IN (v_steward_prompt_id, v_admin_prompt_id);
 
   BEGIN
     INSERT INTO public.language_prompts (language_id, text_fr, position)
@@ -975,7 +976,7 @@ BEGIN
       v_anon_denied, v_contrib_insert_denied, v_contrib_read_count, v_steward_prompt_id, v_admin_prompt_id;
   END IF;
 
-  RAISE NOTICE 'OK [17/18] : language_prompts bloque anon, autorise la lecture connectée et limite l''écriture aux responsables et admins.';
+  RAISE NOTICE 'OK [17/19] : language_prompts bloque anon, autorise la lecture connectée et limite l''écriture aux responsables et admins.';
 END $$;
 
 -- 18. prompt_id et prompt_answer_counts : anon refusé, comptage agrégé sans donnée personnelle, entrées rejetées exclues
@@ -1099,7 +1100,86 @@ BEGIN
     RAISE EXCEPTION 'ECHEC test 18 : entries.prompt_id doit passer à NULL à la suppression de l''invite';
   END IF;
 
-  RAISE NOTICE 'OK [18/18] : entries.prompt_id et prompt_answer_counts protègent anon, excluent rejected et ne divulguent aucune donnée personnelle.';
+  RAISE NOTICE 'OK [18/19] : entries.prompt_id et prompt_answer_counts protègent anon, excluent rejected et ne divulguent aucune donnée personnelle.';
+END $$;
+
+-- 19. Thèmes et invites par défaut : 17 thèmes et 392 invites créés automatiquement, default_prompts et seed_language_defaults interdits aux utilisateurs connectés
+DO $$
+DECLARE
+  v_new_lang_id uuid;
+  v_themes_count integer := 0;
+  v_prompts_count integer := 0;
+  v_read_default_prompts_denied boolean := false;
+  v_call_seed_fn_denied boolean := false;
+BEGIN
+  IF has_table_privilege('authenticated', 'public.default_prompts', 'SELECT') THEN
+    RAISE EXCEPTION 'ECHEC test 19 : authenticated ne doit pas pouvoir lire public.default_prompts';
+  END IF;
+
+  IF has_function_privilege('authenticated', 'public.seed_language_defaults(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ECHEC test 19 : authenticated ne doit pas pouvoir exécuter public.seed_language_defaults(uuid)';
+  END IF;
+
+  -- Créer une nouvelle langue en tant qu'admin (2222...) : le trigger doit créer 17 thèmes et 392 invites
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.languages (code, name, native_name, country, region, description, status)
+  VALUES ('langue-test-defaults', 'Langue Test Défauts', 'Langue Test Défauts', 'Cameroun', 'Centre', 'Test thèmes et invites par défaut', 'active')
+  RETURNING id INTO v_new_lang_id;
+
+  RESET role;
+
+  SELECT count(*) INTO v_themes_count
+  FROM public.categories
+  WHERE language_id = v_new_lang_id;
+
+  SELECT count(*) INTO v_prompts_count
+  FROM public.language_prompts
+  WHERE language_id = v_new_lang_id;
+
+  -- Un utilisateur connecté (4444...) ne peut ni lire default_prompts ni appeler seed_language_defaults
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  BEGIN
+    PERFORM count(*) FROM public.default_prompts;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_read_default_prompts_denied := true;
+  END;
+
+  BEGIN
+    PERFORM public.seed_language_defaults(v_new_lang_id);
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_call_seed_fn_denied := true;
+  END;
+
+  RESET role;
+
+  IF v_new_lang_id IS NULL
+     OR v_themes_count <> 17
+     OR v_prompts_count <> 392
+     OR NOT v_read_default_prompts_denied
+     OR NOT v_call_seed_fn_denied THEN
+    RAISE EXCEPTION 'ECHEC test 19 : défauts langue (id=%, themes=%, prompts=%, read_denied=%, seed_denied=%)',
+      v_new_lang_id, v_themes_count, v_prompts_count, v_read_default_prompts_denied, v_call_seed_fn_denied;
+  END IF;
+
+  RAISE NOTICE 'OK [19/19] : une nouvelle langue reçoit 17 thèmes et 392 invites ; default_prompts et seed_language_defaults sont refusés aux utilisateurs connectés.';
 END $$;
 
 ROLLBACK;

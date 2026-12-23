@@ -57,7 +57,7 @@
    - `anon` public key → `VITE_SUPABASE_ANON_KEY`
    - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY`
    - **Connection string → Session pooler (port `5432`, IPv4)** → `SUPABASE_DB_URL`
-2. **Appliquer les 12 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
+2. **Appliquer les 14 migrations SQL** dans l’ordre (via `supabase db push` ou l’éditeur SQL Supabase) :
    1. `supabase/migrations/202612100001_extensions_and_functions.sql`
    2. `supabase/migrations/202612100002_core_schema_and_triggers.sql`
    3. `supabase/migrations/202612100003_rls_policies_and_storage.sql`
@@ -70,6 +70,8 @@
    10. `supabase/migrations/202612140002_draft_language_entries_policy.sql`
    11. `supabase/migrations/202612170001_voice_first_entries.sql`
    12. `supabase/migrations/202612180001_language_prompts.sql`
+   13. `supabase/migrations/202612190001_default_themes_and_prompts.sql`
+   14. `supabase/migrations/202612230001_prompt_tracking.sql`
 3. **Configurer l’authentification** dans *Authentication → Providers* et *Authentication → URL Configuration* :
    - Activer **Email** (avec confirmation par e-mail selon votre préférence).
    - Activer **Google** (renseigner Client ID / Client Secret Google Cloud OAuth).
@@ -90,6 +92,7 @@
    - Tout utilisateur connecté (`contributor`, `moderator`, `admin`) peut proposer une langue depuis `/langues/proposer` (ou la carte *« Ta langue n’est pas là ? Propose-la »* de l’accueil).
    - La langue est créée en brouillon (`draft`, maximum 3 brouillons simultanés par membre non-admin), le créateur en devient automatiquement responsable (`steward`) et peut aussitôt ajouter des catégories, inviter un autre responsable et suivre ses propositions sur `/mes-langues`.
    - Un administrateur valide ou refuse les propositions depuis le panneau **« Langues à valider »** en haut de `/admin` (ou crée directement une langue via **« Ajouter une langue »**).
+   - **Thèmes et invites par défaut** : chaque langue (existante lors de la migration `202612190001_default_themes_and_prompts.sql` puis toute nouvelle langue insérée dans `languages`) reçoit automatiquement **17 thèmes** (`categories`) et **392 invites vocales** (`language_prompts`) copiés sans doublon depuis les tables `default_themes` et `default_prompts` via la fonction `seed_language_defaults` et le trigger `trg_languages_seed_defaults`. Ces deux tables de référence et la fonction `seed_language_defaults` sont réservées à `service_role` et aux administrateurs de la base (aucune lecture ni exécution publique).
    - *En secours via SQL* (uniquement si vous souhaitez initialiser en ligne de commande, sans jamais inclure `[EXEMPLE]`) :
      ```sql
      INSERT INTO public.languages (code, name, native_name, country, region, description, special_chars, search_folding, license, status)
