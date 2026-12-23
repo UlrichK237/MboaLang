@@ -42,6 +42,7 @@ export const fr = {
     searchPlaceholder: 'En français ou dans une langue du Cameroun',
     searchButton: 'Chercher',
     contributeButton: 'Apporter ma voix',
+    sayItCta: "Pas d'idée ? Laisse-toi guider",
     statsEntriesLabel: 'Entrées validées',
     statsAudiosLabel: 'Voix',
     chooseLanguageTitle: 'Choisis une langue',
@@ -208,6 +209,35 @@ export const fr = {
     guideStep2: '2. Enregistrez votre voix puis touchez « Suivant ».',
     guideStep3:
       '3. Si vous ne savez pas comment le dire, touchez simplement « Je ne sais pas ».',
+    themesTitle: 'Choisis un thème',
+    themesSubtitle:
+      'Les mots les moins enregistrés par la communauté arrivent en premier.',
+    startButton: 'Commencer',
+    recommendedLabel: 'Conseillé',
+    changeThemeButton: 'Changer de thème',
+    generalThemeName: 'Autres mots',
+    remainingLabel: (remaining: number) =>
+      remaining === 0
+        ? 'Terminé'
+        : remaining === 1
+          ? '1 mot restant'
+          : `${remaining} mots restants`,
+    themeProgressCounts: (done: number, total: number) => `${done} / ${total}`,
+    todayCountBanner: (count: number) =>
+      count === 1
+        ? "1 mot enregistré aujourd'hui"
+        : `${count} mots enregistrés aujourd'hui`,
+    themeCompletedTitle: (themeName: string) =>
+      `Bravo ! Thème « ${themeName} » terminé`,
+    themeCompletedDescription:
+      'Merci pour votre voix ! Vous avez parcouru toutes les invites disponibles de ce thème.',
+    nextThemeButton: 'Passer au thème suivant',
+    allThemesCompletedTitle: 'Bravo ! Toutes les invites sont traitées',
+    allThemesCompletedDescription:
+      'Vous avez répondu à ou passé toutes les invites disponibles pour cette langue. Merci pour votre contribution !',
+    resetSkippedButton: 'Revoir les invites passées',
+    themeRemainingProgress: (remaining: number) =>
+      remaining === 1 ? '1 mot restant' : `${remaining} mots restants`,
   },
 };
 

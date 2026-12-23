@@ -219,7 +219,7 @@ export function LayoutShell({
         <div
           className={cn(
             SHELL_CONTAINER_CLASS,
-            'flex h-14 items-center justify-between gap-3 lg:gap-8',
+            'flex h-14 items-center justify-between gap-2 lg:gap-8',
           )}
         >
           {/* Zone 1 : Logo (toujours visible, ne déborde pas à 360px) */}
@@ -234,7 +234,7 @@ export function LayoutShell({
           {/* Zone 2 : Liens publics + menu déroulant "Gérer" pour l'équipe */}
           <nav
             aria-label="Navigation principale"
-            className="hidden items-center gap-3 md:flex lg:gap-6"
+            className="hidden items-center gap-2 md:flex lg:gap-6"
           >
             <NavLink to="/" end className={navLinkClass}>
               {t.nav.home}

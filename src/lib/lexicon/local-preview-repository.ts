@@ -533,6 +533,60 @@ export class LocalPreviewRepository implements LexiconRepository {
       throw new Error('Droits insuffisants pour supprimer cette invite.');
     }
     this.prompts = this.prompts.filter((p) => p.id !== id);
+    for (const entry of this.entries) {
+      if (entry.prompt_id === id) {
+        entry.prompt_id = null;
+      }
+    }
+  }
+
+  async listPromptAnswerCounts(
+    languageId: string,
+  ): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const entry of this.entries) {
+      if (
+        entry.language_id === languageId &&
+        entry.prompt_id &&
+        entry.status !== 'rejected'
+      ) {
+        counts[entry.prompt_id] = (counts[entry.prompt_id] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  async listUserAnsweredPromptIds(
+    languageId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const ids = new Set<string>();
+    for (const entry of this.entries) {
+      if (
+        entry.language_id === languageId &&
+        entry.created_by === userId &&
+        entry.prompt_id
+      ) {
+        ids.add(entry.prompt_id);
+      }
+    }
+    return Array.from(ids);
+  }
+
+  async countUserEntriesToday(
+    languageId: string,
+    userId: string,
+  ): Promise<number> {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const startMs = startOfDay.getTime();
+    return this.entries.filter((entry) => {
+      if (entry.language_id !== languageId || entry.created_by !== userId) {
+        return false;
+      }
+      const createdMs = Date.parse(entry.created_at);
+      return Number.isFinite(createdMs) && createdMs >= startMs;
+    }).length;
   }
 
   async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
@@ -683,13 +737,17 @@ export class LocalPreviewRepository implements LexiconRepository {
       tone_notes: parsed.tone_notes ?? null,
       entry_type: parsed.entry_type,
       category_id: parsed.category_id ?? null,
+      prompt_id: parsed.prompt_id ?? null,
       variant: parsed.variant ?? null,
       forms: parsed.forms ?? [],
       notes: parsed.notes ?? null,
       source: parsed.source,
       status: parsed.status ?? 'pending',
-      created_by: 'local-preview-user',
-      validated_by: parsed.status === 'validated' ? 'local-preview-user' : null,
+      created_by: this.actor.userId ?? 'local-preview-user',
+      validated_by:
+        parsed.status === 'validated'
+          ? (this.actor.userId ?? 'local-preview-user')
+          : null,
       senses: parsed.senses.map((sense, idx) => {
         const senseId = `sense-${entryId}-${idx + 1}`;
         return {

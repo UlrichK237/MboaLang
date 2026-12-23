@@ -5,7 +5,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Button} from '@/src/components/ui/button';
 import {
@@ -21,6 +21,10 @@ import {
   type ParsedPromptCsvSummary,
 } from '@/src/lib/import/prompts';
 import type {LexiconRepository} from '@/src/lib/lexicon/repository';
+import {
+  buildPromptsCsvExport,
+  UNASSIGNED_THEME_ID,
+} from '@/src/lib/lexicon/say-it-progress';
 import type {
   Category,
   Language,
@@ -36,6 +40,7 @@ interface PromptManagerProps {
 export function PromptManager({repo, language, onClose}: PromptManagerProps) {
   const [prompts, setPrompts] = useState<LanguagePrompt[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [answerCounts, setAnswerCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -49,12 +54,14 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
     setLoading(true);
     setError(null);
     try {
-      const [promptRows, catRows] = await Promise.all([
+      const [promptRows, catRows, countsMap] = await Promise.all([
         repo.listLanguagePrompts(language.id),
         repo.listCategories(language.id),
+        repo.listPromptAnswerCounts(language.id).catch(() => ({})),
       ]);
       setPrompts(promptRows);
       setCategories(catRows);
+      setAnswerCounts(countsMap);
     } catch (err) {
       setError(
         err instanceof Error
@@ -70,17 +77,28 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
     void loadData();
   }, [loadData]);
 
-  const handleDownloadTemplate = () => {
-    const csv = buildPromptCsvHeaderTemplate();
+  const triggerDownload = (csv: string, filename: string) => {
     const blob = new Blob([csv], {type: 'text/csv;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `invites-${language.code}.csv`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadTemplate = () => {
+    triggerDownload(
+      buildPromptCsvHeaderTemplate(),
+      `invites-${language.code}.csv`,
+    );
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildPromptsCsvExport(prompts, categories);
+    triggerDownload(csv, `invites-${language.code}-export.csv`);
   };
 
   const handleCsvFileSelected = async (
@@ -168,7 +186,45 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
     }
   };
 
-  const categoryNameById = new Map(categories.map((c) => [c.id, c.name_fr]));
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name_fr])),
+    [categories],
+  );
+
+  const themeStats = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {id: string; name: string; promptCount: number; answerCount: number}
+    >();
+
+    for (const prompt of prompts) {
+      const key = prompt.category_id ?? UNASSIGNED_THEME_ID;
+      const name = prompt.category_id
+        ? (categoryNameById.get(prompt.category_id) ?? 'Autres mots')
+        : 'Autres mots';
+      const existing = grouped.get(key) ?? {
+        id: key,
+        name,
+        promptCount: 0,
+        answerCount: 0,
+      };
+      existing.promptCount += 1;
+      existing.answerCount += answerCounts[prompt.id] ?? 0;
+      grouped.set(key, existing);
+    }
+
+    return Array.from(grouped.values()).sort((a, b) => {
+      if (a.id === UNASSIGNED_THEME_ID && b.id !== UNASSIGNED_THEME_ID) return 1;
+      if (b.id === UNASSIGNED_THEME_ID && a.id !== UNASSIGNED_THEME_ID) return -1;
+      return a.name.localeCompare(b.name, 'fr');
+    });
+  }, [prompts, categoryNameById, answerCounts]);
+
+  const totalAnswers = useMemo(
+    () =>
+      prompts.reduce((sum, prompt) => sum + (answerCounts[prompt.id] ?? 0), 0),
+    [prompts, answerCounts],
+  );
 
   return (
     <Card data-testid="prompt-manager">
@@ -198,19 +254,33 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs leading-relaxed text-muted-foreground">
               Colonnes CSV attendues : <strong>text_fr</strong> (obligatoire),{' '}
-              <strong>text_en</strong>, <strong>categorie</strong>,{' '}
+              <strong>text_en</strong>, <strong>category_slug</strong>,{' '}
               <strong>position</strong>. Aucune invite n’est ajoutée automatiquement.
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-[40px]"
-              onClick={handleDownloadTemplate}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Télécharger l’en-tête CSV</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-[40px]"
+                onClick={handleDownloadTemplate}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Télécharger l’en-tête CSV</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="prompt-export-csv-btn"
+                className="min-h-[40px]"
+                disabled={prompts.length === 0}
+                onClick={handleExportCsv}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Exporter CSV</span>
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -295,6 +365,35 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
           </p>
         )}
 
+        {!loading && themeStats.length > 0 && (
+          <div className="space-y-2" data-testid="prompt-theme-stats">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Répartition par thème
+              </h3>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {totalAnswers} réponse(s) au total
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {themeStats.map((stat) => (
+                <div
+                  key={stat.id}
+                  data-testid={`prompt-theme-stat-${stat.id}`}
+                  className="rounded-lg border border-border bg-background px-3.5 py-2.5"
+                >
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {stat.name}
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    {stat.promptCount} invite(s) · {stat.answerCount} réponse(s)
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">
             Invites enregistrées ({prompts.length})
@@ -318,44 +417,50 @@ export function PromptManager({repo, language, onClose}: PromptManagerProps) {
             data-testid="prompt-list"
             className="max-h-80 divide-y divide-border overflow-y-auto border-t border-border"
           >
-            {prompts.map((prompt) => (
-              <li
-                key={prompt.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="text-sm font-medium text-foreground">
-                    <span className="mr-2 text-xs tabular-nums text-muted-foreground">
-                      #{prompt.position}
-                    </span>
-                    {prompt.text_fr}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {prompt.text_en && <span>EN : {prompt.text_en}</span>}
-                    {prompt.category_id &&
-                      categoryNameById.get(prompt.category_id) && (
-                        <span>
-                          · {categoryNameById.get(prompt.category_id)}
-                        </span>
-                      )}
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Supprimer l’invite ${prompt.text_fr}`}
-                  disabled={deletingId === prompt.id}
-                  onClick={() => void handleDeletePrompt(prompt.id)}
+            {prompts.map((prompt) => {
+              const count = answerCounts[prompt.id] ?? 0;
+              return (
+                <li
+                  key={prompt.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
-                  <Trash2
-                    className="h-3.5 w-3.5 text-destructive"
-                    aria-hidden="true"
-                  />
-                  <span>Supprimer</span>
-                </Button>
-              </li>
-            ))}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-sm font-medium text-foreground">
+                      <span className="mr-2 text-xs tabular-nums text-muted-foreground">
+                        #{prompt.position}
+                      </span>
+                      {prompt.text_fr}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      {prompt.text_en && <span>EN : {prompt.text_en}</span>}
+                      {prompt.category_id &&
+                        categoryNameById.get(prompt.category_id) && (
+                          <span>
+                            · {categoryNameById.get(prompt.category_id)}
+                          </span>
+                        )}
+                      <span className="tabular-nums">
+                        · {count} réponse(s)
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Supprimer l’invite ${prompt.text_fr}`}
+                    disabled={deletingId === prompt.id}
+                    onClick={() => void handleDeletePrompt(prompt.id)}
+                  >
+                    <Trash2
+                      className="h-3.5 w-3.5 text-destructive"
+                      aria-hidden="true"
+                    />
+                    <span>Supprimer</span>
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>

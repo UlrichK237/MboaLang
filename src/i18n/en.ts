@@ -44,6 +44,7 @@ export const en: Messages = {
     searchPlaceholder: 'In French or in a language of Cameroon',
     searchButton: 'Search',
     contributeButton: 'Contribute my voice',
+    sayItCta: 'No idea? Let us guide you',
     statsEntriesLabel: 'Validated entries',
     statsAudiosLabel: 'Voices',
     chooseLanguageTitle: 'Choose a language',
@@ -209,5 +210,32 @@ export const en: Messages = {
     guideStep2: '2. Record your voice and tap "Next".',
     guideStep3:
       '3. If you are not sure how to say it, simply tap "I don\'t know".',
+    themesTitle: 'Choose a theme',
+    themesSubtitle:
+      'Words with the fewest community recordings appear first.',
+    startButton: 'Start',
+    recommendedLabel: 'Recommended',
+    changeThemeButton: 'Change theme',
+    generalThemeName: 'Other words',
+    remainingLabel: (remaining: number) =>
+      remaining === 0
+        ? 'Done'
+        : remaining === 1
+          ? '1 word left'
+          : `${remaining} words left`,
+    themeProgressCounts: (done: number, total: number) => `${done} / ${total}`,
+    todayCountBanner: (count: number) =>
+      count === 1 ? '1 word recorded today' : `${count} words recorded today`,
+    themeCompletedTitle: (themeName: string) =>
+      `Well done! Theme "${themeName}" complete`,
+    themeCompletedDescription:
+      'Thank you for your voice! You went through every available prompt in this theme.',
+    nextThemeButton: 'Move to next theme',
+    allThemesCompletedTitle: 'Well done! All prompts are done',
+    allThemesCompletedDescription:
+      'You have answered or skipped every available prompt for this language. Thank you for contributing!',
+    resetSkippedButton: 'Review skipped prompts',
+    themeRemainingProgress: (remaining: number) =>
+      remaining === 1 ? '1 word left' : `${remaining} words left`,
   },
 };

@@ -975,7 +975,131 @@ BEGIN
       v_anon_denied, v_contrib_insert_denied, v_contrib_read_count, v_steward_prompt_id, v_admin_prompt_id;
   END IF;
 
-  RAISE NOTICE 'OK [17/17] : language_prompts bloque anon, autorise la lecture connectée et limite l''écriture aux responsables et admins.';
+  RAISE NOTICE 'OK [17/18] : language_prompts bloque anon, autorise la lecture connectée et limite l''écriture aux responsables et admins.';
+END $$;
+
+-- 18. prompt_id et prompt_answer_counts : anon refusé, comptage agrégé sans donnée personnelle, entrées rejetées exclues
+DO $$
+DECLARE
+  v_lang_id uuid;
+  v_prompt_a uuid;
+  v_prompt_b uuid;
+  v_entry_pending uuid;
+  v_entry_rejected uuid;
+  v_anon_denied boolean := false;
+  v_count_a bigint := 0;
+  v_count_b bigint := 0;
+  v_col_names text[];
+BEGIN
+  SELECT id INTO v_lang_id FROM public.languages WHERE code = 'langue-test-l0';
+
+  -- Vérifier strictement les colonnes de retour (aucune donnée personnelle)
+  SELECT array_agg(attname::text ORDER BY attnum)
+  INTO v_col_names
+  FROM (
+    SELECT unnest(proargnames) AS attname, generate_subscripts(proargnames, 1) AS attnum
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'prompt_answer_counts'
+  ) cols;
+
+  IF v_col_names IS DISTINCT FROM ARRAY['p_language_id', 'prompt_id', 'answers'] THEN
+    RAISE EXCEPTION 'ECHEC test 18 : signature/colonnes inattendues pour prompt_answer_counts (%)', v_col_names;
+  END IF;
+
+  IF has_function_privilege('anon', 'public.prompt_answer_counts(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ECHEC test 18 : anon ne doit pas pouvoir exécuter prompt_answer_counts';
+  END IF;
+
+  -- Créer deux invites en tant qu'admin (2222...)
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.language_prompts (language_id, text_fr, position)
+  VALUES (v_lang_id, 'Invite comptage A', 10)
+  RETURNING id INTO v_prompt_a;
+
+  INSERT INTO public.language_prompts (language_id, text_fr, position)
+  VALUES (v_lang_id, 'Invite comptage B', 11)
+  RETURNING id INTO v_prompt_b;
+
+  RESET role;
+
+  -- Un contributeur (4444...) crée 1 entrée pending sur A et 1 entrée rejected sur B
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  INSERT INTO public.entries (language_id, headword, needs_transcription, entry_type, source, status, created_by, prompt_id)
+  VALUES (v_lang_id, NULL, true, 'word', 'communauté', 'pending', '44444444-4444-4444-8444-444444444444', v_prompt_a)
+  RETURNING id INTO v_entry_pending;
+
+  INSERT INTO public.entries (language_id, headword, needs_transcription, entry_type, source, status, created_by, prompt_id)
+  VALUES (v_lang_id, NULL, true, 'word', 'communauté', 'pending', '44444444-4444-4444-8444-444444444444', v_prompt_b)
+  RETURNING id INTO v_entry_rejected;
+
+  RESET role;
+
+  -- L'entrée sur B passe en rejected (simulation modération / service)
+  UPDATE public.entries SET status = 'rejected' WHERE id = v_entry_rejected;
+
+  -- Anon ne peut pas exécuter la fonction
+  PERFORM set_config('role', 'anon', true);
+  BEGIN
+    PERFORM * FROM public.prompt_answer_counts(v_lang_id);
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_anon_denied := true;
+  END;
+  RESET role;
+
+  -- Un autre utilisateur connecté (3333...) voit les compteurs agrégés sans PII
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}'::text,
+    true
+  );
+  PERFORM set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+  SELECT COALESCE(answers, 0) INTO v_count_a
+  FROM public.prompt_answer_counts(v_lang_id)
+  WHERE prompt_id = v_prompt_a;
+
+  SELECT COALESCE(answers, 0) INTO v_count_b
+  FROM public.prompt_answer_counts(v_lang_id)
+  WHERE prompt_id = v_prompt_b;
+
+  RESET role;
+
+  IF NOT v_anon_denied
+     OR v_entry_pending IS NULL
+     OR v_entry_rejected IS NULL
+     OR COALESCE(v_count_a, 0) <> 1
+     OR COALESCE(v_count_b, 0) <> 0 THEN
+    RAISE EXCEPTION 'ECHEC test 18 : prompt_answer_counts (anon=%, count_a=%, count_b=%)',
+      v_anon_denied, v_count_a, v_count_b;
+  END IF;
+
+  -- Vérifier ON DELETE SET NULL sur la FK entries.prompt_id
+  DELETE FROM public.language_prompts WHERE id = v_prompt_a;
+  IF (SELECT prompt_id FROM public.entries WHERE id = v_entry_pending) IS NOT NULL THEN
+    RAISE EXCEPTION 'ECHEC test 18 : entries.prompt_id doit passer à NULL à la suppression de l''invite';
+  END IF;
+
+  RAISE NOTICE 'OK [18/18] : entries.prompt_id et prompt_answer_counts protègent anon, excluent rejected et ne divulguent aucune donnée personnelle.';
 END $$;
 
 ROLLBACK;

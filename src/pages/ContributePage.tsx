@@ -1,4 +1,4 @@
-import {AlertTriangle, CheckCircle2, ChevronDown, PlusCircle, Send} from 'lucide-react';
+import {AlertTriangle, CheckCircle2, ChevronDown, PlusCircle, Send, Volume2} from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
@@ -7,7 +7,7 @@ import {
   insertCharacterAtCursor,
   SpecialCharBar,
 } from '@/src/components/SpecialCharBar';
-import {Button} from '@/src/components/ui/button';
+import {Button, buttonVariants} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
 import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
@@ -30,6 +30,7 @@ import type {
 import {normalizeNFC} from '@/src/lib/lexicon/unicode';
 import {createEntrySchema} from '@/src/lib/lexicon/validation';
 import type {PendingAudioAttachment} from '@/src/lib/offline/outbox';
+import {cn} from '@/src/lib/utils';
 
 export function ContributePage() {
   const {t} = useI18n();
@@ -375,6 +376,19 @@ export function ContributePage() {
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {t.contribute.subtitle}
         </p>
+        <div className="mt-4">
+          <Link
+            to="/dis-le"
+            data-testid="contribute-sayit-cta"
+            className={cn(
+              buttonVariants({variant: 'outline', size: 'sm'}),
+              'min-h-[44px] w-full sm:w-auto text-sm font-semibold',
+            )}
+          >
+            <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t.home.sayItCta}</span>
+          </Link>
+        </div>
       </div>
 
       {(!userId || globalRole === 'visitor') && (

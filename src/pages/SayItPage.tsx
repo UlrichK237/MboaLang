@@ -1,9 +1,17 @@
-import {ArrowRight, CheckCircle2, RotateCcw, SkipForward} from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+} from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
 import {FormLayout} from '@/src/components/layout';
-import {Button} from '@/src/components/ui/button';
+import {Button, buttonVariants} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
 import {Label} from '@/src/components/ui/label';
 import {useAuth} from '@/src/hooks/useAuth';
@@ -15,6 +23,13 @@ import {
   setStoredCurrentLanguageId,
 } from '@/src/lib/lexicon/current-language';
 import {isLanguageStaff} from '@/src/lib/lexicon/permissions';
+import {
+  addSkippedPromptId,
+  buildThemeSummaries,
+  clearSkippedPromptIds,
+  getSkippedPromptIds,
+  type SayItThemeSummary,
+} from '@/src/lib/lexicon/say-it-progress';
 import type {
   AttachAudioInput,
   AudioRecording,
@@ -27,6 +42,7 @@ import type {
 import {normalizeNFC} from '@/src/lib/lexicon/unicode';
 import {createEntrySchema} from '@/src/lib/lexicon/validation';
 import type {PendingAudioAttachment} from '@/src/lib/offline/outbox';
+import {cn} from '@/src/lib/utils';
 
 export function SayItPage() {
   const {t, locale} = useI18n();
@@ -40,8 +56,14 @@ export function SayItPage() {
 
   const [prompts, setPrompts] = useState<LanguagePrompt[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [answerCounts, setAnswerCounts] = useState<Record<string, number>>({});
+  const [answeredIds, setAnsweredIds] = useState<Set<string>>(new Set());
+  const [skippedIds, setSkippedIds] = useState<Set<string>>(new Set());
+  const [todayCount, setTodayCount] = useState(0);
   const [loadingPrompts, setLoadingPrompts] = useState(false);
 
+  const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
+  const [sessionQueue, setSessionQueue] = useState<LanguagePrompt[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [recordedCount, setRecordedCount] = useState(0);
   const [skippedCount, setSkippedCount] = useState(0);
@@ -101,9 +123,15 @@ export function SayItPage() {
   }, [repo]);
 
   useEffect(() => {
-    if (!languageId || !isAuthenticated) {
+    if (!languageId || !isAuthenticated || !userId) {
       setPrompts([]);
       setCategories([]);
+      setAnswerCounts({});
+      setAnsweredIds(new Set());
+      setSkippedIds(new Set());
+      setTodayCount(0);
+      setSelectedThemeId(null);
+      setSessionQueue([]);
       return;
     }
 
@@ -114,11 +142,21 @@ export function SayItPage() {
     Promise.all([
       repo.listLanguagePrompts(languageId),
       repo.listCategories(languageId),
+      repo.listPromptAnswerCounts(languageId).catch(() => ({})),
+      repo.listUserAnsweredPromptIds(languageId, userId).catch(() => []),
+      repo.countUserEntriesToday(languageId, userId).catch(() => 0),
     ])
-      .then(([promptRows, catRows]) => {
+      .then(([promptRows, catRows, countsMap, userAnswered, entriesToday]) => {
         if (!active) return;
+        const storedSkipped = getSkippedPromptIds(userId, languageId);
         setPrompts(promptRows);
         setCategories(catRows);
+        setAnswerCounts(countsMap);
+        setAnsweredIds(new Set(userAnswered));
+        setSkippedIds(new Set(storedSkipped));
+        setTodayCount(entriesToday);
+        setSelectedThemeId(null);
+        setSessionQueue([]);
         setCurrentIndex(0);
         setRecordedCount(0);
         setSkippedCount(0);
@@ -142,7 +180,7 @@ export function SayItPage() {
     return () => {
       active = false;
     };
-  }, [repo, languageId, isAuthenticated, t.sayIt.emptyDescription]);
+  }, [repo, languageId, userId, isAuthenticated, t.sayIt.emptyDescription]);
 
   const selectedLanguage = useMemo(
     () => languages.find((l) => l.id === languageId),
@@ -155,18 +193,86 @@ export function SayItPage() {
       isLanguageStaff(roleContext, languageId, ['steward']),
   );
 
-  const currentPrompt = prompts[currentIndex] ?? null;
-  const currentCategory = useMemo(() => {
-    if (!currentPrompt?.category_id) return null;
-    return categories.find((c) => c.id === currentPrompt.category_id) ?? null;
-  }, [categories, currentPrompt]);
+  const themeSummaries = useMemo(
+    () =>
+      buildThemeSummaries({
+        prompts,
+        categories,
+        answeredIds,
+        skippedIds,
+        answerCounts,
+        locale,
+        generalLabel: t.sayIt.generalThemeName,
+      }),
+    [
+      prompts,
+      categories,
+      answeredIds,
+      skippedIds,
+      answerCounts,
+      locale,
+      t.sayIt.generalThemeName,
+    ],
+  );
+
+  const recommendedTheme = useMemo(
+    () => themeSummaries.find((theme) => !theme.completed) ?? null,
+    [themeSummaries],
+  );
+
+  const activeTheme = useMemo(
+    () => themeSummaries.find((theme) => theme.id === selectedThemeId) ?? null,
+    [themeSummaries, selectedThemeId],
+  );
+
+  const nextUnfinishedTheme = useMemo(
+    () =>
+      themeSummaries.find(
+        (theme) => !theme.completed && theme.id !== selectedThemeId,
+      ) ?? null,
+    [themeSummaries, selectedThemeId],
+  );
+
+  const currentPrompt = sessionQueue[currentIndex] ?? null;
+
+  const startTheme = (theme: SayItThemeSummary) => {
+    setSelectedThemeId(theme.id);
+    setSessionQueue(theme.remainingPrompts);
+    setCurrentIndex(0);
+    setRecordedCount(0);
+    setSkippedCount(0);
+    setOfflineQueuedCount(0);
+    setCompleted(theme.remainingPrompts.length === 0);
+    setPendingAudio(null);
+    setHasUnconsentedClip(false);
+    setAudioResetToken((prev) => prev + 1);
+    setErrorMsg(null);
+  };
+
+  const handleReturnToThemes = () => {
+    setSelectedThemeId(null);
+    setSessionQueue([]);
+    setCurrentIndex(0);
+    setCompleted(false);
+    setPendingAudio(null);
+    setHasUnconsentedClip(false);
+    setAudioResetToken((prev) => prev + 1);
+    setErrorMsg(null);
+  };
+
+  const handleResetSkipped = () => {
+    if (!userId || !languageId) return;
+    clearSkippedPromptIds(userId, languageId);
+    setSkippedIds(new Set());
+    handleReturnToThemes();
+  };
 
   const advanceToNextPrompt = () => {
     setPendingAudio(null);
     setHasUnconsentedClip(false);
     setAudioResetToken((prev) => prev + 1);
     setErrorMsg(null);
-    if (currentIndex + 1 >= prompts.length) {
+    if (currentIndex + 1 >= sessionQueue.length) {
       setCompleted(true);
     } else {
       setCurrentIndex((prev) => prev + 1);
@@ -209,6 +315,7 @@ export function SayItPage() {
       needsTranscription: true,
       entry_type: 'word',
       category_id: currentPrompt.category_id ?? null,
+      prompt_id: currentPrompt.id,
       forms: [],
       source: 'communauté',
       status: 'pending',
@@ -247,7 +354,13 @@ export function SayItPage() {
           );
           return;
         }
+        setAnsweredIds((prev) => new Set(prev).add(currentPrompt.id));
+        setAnswerCounts((prev) => ({
+          ...prev,
+          [currentPrompt.id]: (prev[currentPrompt.id] ?? 0) + 1,
+        }));
         setRecordedCount((prev) => prev + 1);
+        setTodayCount((prev) => prev + 1);
         setOfflineQueuedCount((prev) => prev + 1);
         advanceToNextPrompt();
         return;
@@ -273,7 +386,13 @@ export function SayItPage() {
         return;
       }
 
+      setAnsweredIds((prev) => new Set(prev).add(currentPrompt.id));
+      setAnswerCounts((prev) => ({
+        ...prev,
+        [currentPrompt.id]: (prev[currentPrompt.id] ?? 0) + 1,
+      }));
       setRecordedCount((prev) => prev + 1);
+      setTodayCount((prev) => prev + 1);
       advanceToNextPrompt();
     } catch (err) {
       setErrorMsg(
@@ -286,25 +405,23 @@ export function SayItPage() {
 
   const handleSkip = () => {
     if (isSubmitting || !currentPrompt) return;
+    if (userId && languageId) {
+      const nextSkipped = addSkippedPromptId(
+        userId,
+        languageId,
+        currentPrompt.id,
+      );
+      setSkippedIds(new Set(nextSkipped));
+    } else {
+      setSkippedIds((prev) => new Set(prev).add(currentPrompt.id));
+    }
     setSkippedCount((prev) => prev + 1);
     advanceToNextPrompt();
   };
 
-  const handleRestart = () => {
-    setCurrentIndex(0);
-    setRecordedCount(0);
-    setSkippedCount(0);
-    setOfflineQueuedCount(0);
-    setCompleted(false);
-    setPendingAudio(null);
-    setHasUnconsentedClip(false);
-    setAudioResetToken((prev) => prev + 1);
-    setErrorMsg(null);
-  };
-
   const progressPercent =
-    prompts.length > 0
-      ? Math.round(((currentIndex + 1) / prompts.length) * 100)
+    sessionQueue.length > 0
+      ? Math.round(((currentIndex + 1) / sessionQueue.length) * 100)
       : 0;
 
   return (
@@ -331,10 +448,11 @@ export function SayItPage() {
               ? t.sayIt.signInRequired
               : t.contribute.signInPromptPreview}
           </p>
-          <Link to="/connexion">
-            <Button variant="outline" size="sm">
-              {t.nav.login}
-            </Button>
+          <Link
+            to="/connexion"
+            className={buttonVariants({variant: 'outline', size: 'sm'})}
+          >
+            {t.nav.login}
           </Link>
         </div>
       )}
@@ -412,6 +530,22 @@ export function SayItPage() {
             </div>
           )}
 
+          {isAuthenticated && todayCount > 0 && (
+            <div
+              role="status"
+              data-testid="sayit-today-banner"
+              className="flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/8 px-4 py-3 text-sm font-semibold text-foreground"
+            >
+              <Sparkles
+                className="h-4 w-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span className="tabular-nums">
+                {t.sayIt.todayCountBanner(todayCount)}
+              </span>
+            </div>
+          )}
+
           {!isAuthenticated ? null : loadingPrompts ? (
             <div
               className="h-64 animate-pulse rounded-xl border border-border bg-card"
@@ -428,20 +562,165 @@ export function SayItPage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   {canManageLanguagePrompts && (
-                    <Link to="/admin?onglet=langues">
-                      <Button variant="outline" size="sm">
-                        {t.sayIt.managePromptsLink}
-                      </Button>
+                    <Link
+                      to="/admin?onglet=langues"
+                      className={buttonVariants({
+                        variant: 'outline',
+                        size: 'sm',
+                      })}
+                    >
+                      {t.sayIt.managePromptsLink}
                     </Link>
                   )}
-                  <Link to="/contribuer">
-                    <Button variant="default" size="sm">
-                      {t.sayIt.freeContributeLink}
-                    </Button>
+                  <Link
+                    to="/contribuer"
+                    className={buttonVariants({
+                      variant: 'default',
+                      size: 'sm',
+                    })}
+                  >
+                    {t.sayIt.freeContributeLink}
                   </Link>
                 </div>
               </CardContent>
             </Card>
+          ) : selectedThemeId === null ? (
+            <div className="space-y-6" data-testid="sayit-theme-picker">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-display text-2xl font-semibold text-foreground">
+                    {t.sayIt.themesTitle}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {t.sayIt.themesSubtitle}
+                  </p>
+                </div>
+
+                {recommendedTheme && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    data-testid="sayit-start-btn"
+                    onClick={() => startTheme(recommendedTheme)}
+                    className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
+                  >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.sayIt.startButton}</span>
+                  </Button>
+                )}
+              </div>
+
+              {!recommendedTheme && (
+                <Card
+                  data-testid="sayit-all-completed"
+                  className="border-primary/30"
+                >
+                  <CardContent className="space-y-4 p-6">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2
+                        className="mt-0.5 h-6 w-6 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1">
+                        <h3 className="font-display text-lg font-semibold text-foreground">
+                          {t.sayIt.allThemesCompletedTitle}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          {t.sayIt.allThemesCompletedDescription}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {skippedIds.size > 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleResetSkipped}
+                          className="min-h-[44px] w-full sm:w-auto"
+                        >
+                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                          <span>{t.sayIt.resetSkippedButton}</span>
+                        </Button>
+                      )}
+                      <Link
+                        to="/dictionnaire"
+                        className={cn(
+                          buttonVariants({variant: 'default'}),
+                          'min-h-[44px] w-full sm:w-auto',
+                        )}
+                      >
+                        {t.sayIt.browseDictionary}
+                      </Link>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {themeSummaries.map((theme) => {
+                  const isRecommended = recommendedTheme?.id === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      disabled={theme.completed}
+                      data-testid={`sayit-theme-card-${theme.id}`}
+                      onClick={() => startTheme(theme)}
+                      className={cn(
+                        'flex min-h-[124px] w-full min-w-0 flex-col justify-between gap-4 rounded-xl border p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        theme.completed
+                          ? 'border-border bg-muted/30 text-muted-foreground cursor-default'
+                          : isRecommended
+                            ? 'border-primary bg-card shadow-xs hover:bg-primary/5 cursor-pointer'
+                            : 'border-border bg-card hover:border-primary/50 hover:bg-muted/30 cursor-pointer',
+                      )}
+                    >
+                      <div className="flex w-full items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-display text-lg font-semibold leading-snug text-foreground break-words">
+                            {theme.name}
+                          </p>
+                          <p className="text-sm tabular-nums text-muted-foreground">
+                            {t.sayIt.remainingLabel(theme.remainingCount)}
+                          </p>
+                        </div>
+                        {theme.completed ? (
+                          <CheckCircle2
+                            className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        ) : isRecommended ? (
+                          <span className="shrink-0 text-xs font-semibold text-primary">
+                            {t.sayIt.recommendedLabel}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="w-full space-y-1.5">
+                        <div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+                          <span>
+                            {t.sayIt.themeProgressCounts(
+                              theme.doneCount,
+                              theme.totalPrompts,
+                            )}
+                          </span>
+                          <span>{theme.progressPercent}%</span>
+                        </div>
+                        <div
+                          className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                          aria-hidden="true"
+                        >
+                          <div
+                            className="h-full bg-primary transition-all duration-200"
+                            style={{width: `${theme.progressPercent}%`}}
+                          />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ) : completed ? (
             <Card
               data-testid="sayit-completed"
@@ -455,10 +734,15 @@ export function SayItPage() {
                   />
                   <div className="space-y-2">
                     <h2 className="font-display text-xl font-semibold text-foreground sm:text-2xl">
-                      {t.sayIt.completedTitle}
+                      {activeTheme
+                        ? t.sayIt.themeCompletedTitle(activeTheme.name)
+                        : t.sayIt.completedTitle}
                     </h2>
                     <p className="text-base leading-relaxed text-muted-foreground">
                       {t.sayIt.completedSummary(recordedCount, skippedCount)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {t.sayIt.themeCompletedDescription}
                     </p>
                     {offlineQueuedCount > 0 && (
                       <p className="text-sm text-muted-foreground">
@@ -469,24 +753,49 @@ export function SayItPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={handleRestart}
-                    className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
-                  >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.sayIt.restartButton}</span>
-                  </Button>
-                  <Link to="/dictionnaire" className="w-full sm:w-auto">
+                  {nextUnfinishedTheme ? (
                     <Button
                       type="button"
-                      variant="outline"
                       size="lg"
+                      data-testid="sayit-next-theme-btn"
+                      onClick={() => startTheme(nextUnfinishedTheme)}
                       className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
                     >
-                      <span>{t.sayIt.browseDictionary}</span>
+                      <span>{t.sayIt.nextThemeButton}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
+                  ) : skippedIds.size > 0 ? (
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleResetSkipped}
+                      className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
+                    >
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.sayIt.resetSkippedButton}</span>
+                    </Button>
+                  ) : null}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    data-testid="sayit-change-theme-btn"
+                    onClick={handleReturnToThemes}
+                    className="min-h-[52px] w-full sm:w-auto text-base font-semibold"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.sayIt.changeThemeButton}</span>
+                  </Button>
+
+                  <Link
+                    to="/dictionnaire"
+                    className={cn(
+                      buttonVariants({variant: 'ghost', size: 'lg'}),
+                      'min-h-[52px] w-full sm:w-auto text-base font-semibold',
+                    )}
+                  >
+                    {t.sayIt.browseDictionary}
                   </Link>
                 </div>
               </CardContent>
@@ -494,6 +803,29 @@ export function SayItPage() {
           ) : (
             currentPrompt && (
               <div className="space-y-6" data-testid="sayit-active-prompt">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="sayit-change-theme-btn"
+                    onClick={handleReturnToThemes}
+                    className="min-h-[44px]"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.sayIt.changeThemeButton}</span>
+                  </Button>
+
+                  {activeTheme && (
+                    <span
+                      data-testid="sayit-active-theme-name"
+                      className="text-sm font-semibold text-foreground"
+                    >
+                      {activeTheme.name}
+                    </span>
+                  )}
+                </div>
+
                 <Card className="border-primary/25 bg-card">
                   <CardContent className="space-y-4 p-6 sm:p-8">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -503,14 +835,14 @@ export function SayItPage() {
                       >
                         {t.sayIt.progressLabel(
                           currentIndex + 1,
-                          prompts.length,
+                          sessionQueue.length,
                         )}
                       </span>
-                      {currentCategory && (
-                        <span className="rounded-md bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-                          {locale === 'en'
-                            ? currentCategory.name_en
-                            : currentCategory.name_fr}
+                      {activeTheme && (
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {t.sayIt.themeRemainingProgress(
+                            activeTheme.remainingCount,
+                          )}
                         </span>
                       )}
                     </div>

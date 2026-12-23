@@ -63,6 +63,7 @@ export const createEntrySchema = z
     tone_notes: nfcString.pipe(z.string().max(300)).nullable().optional(),
     entry_type: z.enum(['word', 'phrase', 'expression', 'proverb']),
     category_id: z.string().nullable().optional(),
+    prompt_id: z.string().nullable().optional().default(null),
     variant: nfcString.pipe(z.string().max(120)).nullable().optional(),
     forms: z.array(entryFormVariantSchema).optional().default([]),
     notes: nfcString.pipe(z.string().max(1000)).nullable().optional(),

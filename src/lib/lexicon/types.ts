@@ -58,6 +58,11 @@ export interface CreateLanguagePromptInput {
   position?: number;
 }
 
+export interface PromptAnswerCount {
+  prompt_id: string;
+  answers: number;
+}
+
 export interface Translation {
   id: string;
   sense_id: string;
@@ -129,6 +134,7 @@ export interface Entry {
   tone_notes: string | null;
   entry_type: EntryType;
   category_id: string | null;
+  prompt_id?: string | null;
   variant: string | null;
   forms: EntryFormVariant[];
   notes: string | null;
@@ -150,6 +156,7 @@ export interface CreateEntryInput {
   tone_notes?: string | null;
   entry_type: EntryType;
   category_id?: string | null;
+  prompt_id?: string | null;
   variant?: string | null;
   forms?: EntryFormVariant[];
   notes?: string | null;

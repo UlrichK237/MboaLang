@@ -71,6 +71,12 @@ export interface LexiconRepository {
     rows: CreateLanguagePromptInput[],
   ): Promise<LanguagePrompt[]>;
   deleteLanguagePrompt(id: string): Promise<void>;
+  listPromptAnswerCounts(languageId: string): Promise<Record<string, number>>;
+  listUserAnsweredPromptIds(
+    languageId: string,
+    userId: string,
+  ): Promise<string[]>;
+  countUserEntriesToday(languageId: string, userId: string): Promise<number>;
   listLanguageMembers(languageId: string): Promise<LanguageMember[]>;
   addLanguageMemberByEmail(
     languageId: string,

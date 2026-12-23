@@ -151,6 +151,9 @@ function makeFakeRepo(
     deleteLanguagePrompt: async () => {
       throw new Error('not used');
     },
+    listPromptAnswerCounts: async () => ({}),
+    listUserAnsweredPromptIds: async () => [],
+    countUserEntriesToday: async () => 0,
     listLanguageMembers: async () => [],
     addLanguageMemberByEmail: async () => {
       throw new Error('not used');

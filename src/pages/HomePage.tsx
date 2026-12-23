@@ -10,7 +10,7 @@ import {
 import React, {useEffect, useRef, useState} from 'react';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {GridLayout} from '@/src/components/layout';
-import {Button} from '@/src/components/ui/button';
+import {Button, buttonVariants} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
 import {useI18n} from '@/src/i18n';
 import {getLexiconRepository} from '@/src/lib/lexicon';
@@ -20,6 +20,7 @@ import {
 } from '@/src/lib/lexicon/current-language';
 import type {Entry, Language} from '@/src/lib/lexicon/types';
 import {getBrowserSupabaseClient} from '@/src/lib/supabase/client';
+import {cn} from '@/src/lib/utils';
 
 interface WordOfDayData {
   entry: Entry;
@@ -245,16 +246,26 @@ export function HomePage() {
                 <Search className="h-4 w-4" aria-hidden="true" />
                 <span>{t.home.searchButton}</span>
               </Button>
-              <Link to="/contribuer" className="w-full sm:w-auto">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="min-h-[54px] w-full sm:w-auto text-base font-semibold"
-                >
-                  <Mic className="h-4 w-4" aria-hidden="true" />
-                  <span>{t.home.contributeButton}</span>
-                </Button>
+              <Link
+                to="/contribuer"
+                className={cn(
+                  buttonVariants({variant: 'outline', size: 'lg'}),
+                  'min-h-[54px] w-full sm:w-auto text-base font-semibold',
+                )}
+              >
+                <Mic className="h-4 w-4" aria-hidden="true" />
+                <span>{t.home.contributeButton}</span>
+              </Link>
+              <Link
+                to="/dis-le"
+                data-testid="home-sayit-cta"
+                className={cn(
+                  buttonVariants({variant: 'outline', size: 'lg'}),
+                  'min-h-[54px] w-full sm:w-auto text-base font-semibold',
+                )}
+              >
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <span>{t.home.sayItCta}</span>
               </Link>
             </div>
           </form>

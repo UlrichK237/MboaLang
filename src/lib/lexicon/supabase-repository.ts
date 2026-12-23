@@ -41,7 +41,7 @@ import {
 
 const ENTRY_SELECT = `
   id, language_id, headword, headword_folded, needs_transcription, ipa, tone_notes,
-  entry_type, category_id, variant, forms, notes, source, status,
+  entry_type, category_id, prompt_id, variant, forms, notes, source, status,
   created_by, validated_by, created_at, updated_at,
   senses (
     id, entry_id, position, part_of_speech, usage_notes,
@@ -396,6 +396,75 @@ export class SupabaseLexiconRepository implements LexiconRepository {
     }
   }
 
+  async listPromptAnswerCounts(
+    languageId: string,
+  ): Promise<Record<string, number>> {
+    const {data, error} = await this.client.rpc('prompt_answer_counts', {
+      p_language_id: languageId,
+    });
+    if (error) {
+      throw new Error(
+        error.message || 'Impossible de récupérer le comptage des réponses.',
+      );
+    }
+    const counts: Record<string, number> = {};
+    for (const row of (data ?? []) as Array<{
+      prompt_id: string;
+      answers: number | string;
+    }>) {
+      if (row.prompt_id) {
+        counts[row.prompt_id] = Number(row.answers) || 0;
+      }
+    }
+    return counts;
+  }
+
+  async listUserAnsweredPromptIds(
+    languageId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const {data, error} = await this.client
+      .from('entries')
+      .select('prompt_id')
+      .eq('language_id', languageId)
+      .eq('created_by', userId)
+      .not('prompt_id', 'is', null);
+
+    if (error) {
+      throw new Error(
+        'Impossible de récupérer vos invites déjà enregistrées.',
+      );
+    }
+
+    const ids = new Set<string>();
+    for (const row of (data ?? []) as Array<{prompt_id: string | null}>) {
+      if (row.prompt_id) {
+        ids.add(row.prompt_id);
+      }
+    }
+    return Array.from(ids);
+  }
+
+  async countUserEntriesToday(
+    languageId: string,
+    userId: string,
+  ): Promise<number> {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const {count, error} = await this.client
+      .from('entries')
+      .select('id', {count: 'exact', head: true})
+      .eq('language_id', languageId)
+      .eq('created_by', userId)
+      .gte('created_at', startOfDay.toISOString());
+
+    if (error) {
+      throw new Error('Impossible de compter vos mots du jour.');
+    }
+    return count ?? 0;
+  }
+
   async listLanguageMembers(languageId: string): Promise<LanguageMember[]> {
     const {data, error} = await this.client.rpc('list_language_members', {
       p_language_id: languageId,
@@ -597,6 +666,7 @@ export class SupabaseLexiconRepository implements LexiconRepository {
         tone_notes: parsed.tone_notes ?? null,
         entry_type: parsed.entry_type,
         category_id: parsed.category_id ?? null,
+        prompt_id: parsed.prompt_id ?? null,
         variant: parsed.variant ?? null,
         forms: parsed.forms ?? [],
         notes: parsed.notes ?? null,

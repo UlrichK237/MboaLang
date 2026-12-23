@@ -247,7 +247,7 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
         language_id: 'lang-exemple-1',
         text_fr: 'Donne-moi de l’eau',
         text_en: null,
-        category_id: null,
+        category_id: 'cat-exemple-1',
         position: 2,
       },
     ]);
@@ -272,6 +272,15 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
     await flushEffects();
 
     expect(container.textContent).toContain('Dis-le en [EXEMPLE]');
+    const startBtn = container.querySelector(
+      '[data-testid="sayit-start-btn"]',
+    ) as HTMLButtonElement;
+    expect(startBtn).not.toBeNull();
+    await act(async () => {
+      startBtn.click();
+    });
+    await flushEffects();
+
     expect(
       container.querySelector('[data-testid="sayit-prompt-fr"]')?.textContent,
     ).toBe('Bonjour tout le monde');
@@ -349,6 +358,7 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
         needsTranscription: true,
         status: 'pending',
         source: 'communauté',
+        prompt_id: expect.any(String),
         senses: [
           expect.objectContaining({
             translations: [
@@ -413,6 +423,15 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
           </AuthProvider>
         </I18nProvider>,
       );
+    });
+    await flushEffects();
+
+    const startBtn = container.querySelector(
+      '[data-testid="sayit-start-btn"]',
+    ) as HTMLButtonElement;
+    expect(startBtn).not.toBeNull();
+    await act(async () => {
+      startBtn.click();
     });
     await flushEffects();
 
