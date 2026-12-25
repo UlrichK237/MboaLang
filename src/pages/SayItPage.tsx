@@ -7,12 +7,17 @@ import {
   SkipForward,
   Sparkles,
 } from 'lucide-react';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
 import {FormLayout} from '@/src/components/layout';
+import {
+  insertCharacterAtCursor,
+  SpecialCharBar,
+} from '@/src/components/SpecialCharBar';
 import {Button, buttonVariants} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
+import {Input} from '@/src/components/ui/input';
 import {Label} from '@/src/components/ui/label';
 import {useAuth} from '@/src/hooks/useAuth';
 import {useOutbox} from '@/src/hooks/useOutbox';
@@ -70,6 +75,8 @@ export function SayItPage() {
   const [offlineQueuedCount, setOfflineQueuedCount] = useState(0);
   const [completed, setCompleted] = useState(false);
 
+  const [writtenAnswer, setWrittenAnswer] = useState('');
+  const writtenRef = useRef<HTMLInputElement | null>(null);
   const [pendingAudio, setPendingAudio] =
     useState<PendingAudioAttachment | null>(null);
   const [hasUnconsentedClip, setHasUnconsentedClip] = useState(false);
@@ -255,6 +262,7 @@ export function SayItPage() {
     setCurrentIndex(0);
     setCompleted(false);
     setPendingAudio(null);
+    setWrittenAnswer('');
     setHasUnconsentedClip(false);
     setAudioResetToken((prev) => prev + 1);
     setErrorMsg(null);
@@ -269,6 +277,7 @@ export function SayItPage() {
 
   const advanceToNextPrompt = () => {
     setPendingAudio(null);
+    setWrittenAnswer('');
     setHasUnconsentedClip(false);
     setAudioResetToken((prev) => prev + 1);
     setErrorMsg(null);
@@ -277,6 +286,21 @@ export function SayItPage() {
     } else {
       setCurrentIndex((prev) => prev + 1);
     }
+  };
+
+  const handleInsertSpecialChar = (char: string) => {
+    const field = writtenRef.current;
+    const {nextValue, nextCursor} = insertCharacterAtCursor(
+      writtenAnswer,
+      char,
+      field?.selectionStart ?? writtenAnswer.length,
+      field?.selectionEnd ?? writtenAnswer.length,
+    );
+    setWrittenAnswer(nextValue);
+    window.requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(nextCursor, nextCursor);
+    });
   };
 
   const handleNext = async () => {
@@ -290,7 +314,9 @@ export function SayItPage() {
       setErrorMsg(t.contribute.voiceConsentReminder);
       return;
     }
-    if (!pendingAudio) {
+    const writtenWord = normalizeNFC(writtenAnswer.trim());
+    if (!pendingAudio && !writtenWord) {
+      setErrorMsg(t.sayIt.answerRequired);
       return;
     }
 
@@ -311,8 +337,8 @@ export function SayItPage() {
 
     const rawPayload: CreateEntryInput = {
       language_id: languageId,
-      headword: null,
-      needsTranscription: true,
+      headword: writtenWord || null,
+      needsTranscription: !writtenWord,
       entry_type: 'word',
       category_id: currentPrompt.category_id ?? null,
       prompt_id: currentPrompt.id,
@@ -336,10 +362,9 @@ export function SayItPage() {
       return;
     }
 
-    const audioAttachment: PendingAudioAttachment = {
-      ...pendingAudio,
-      publish_directly: false,
-    };
+    const audioAttachment: PendingAudioAttachment | null = pendingAudio
+      ? {...pendingAudio, publish_directly: false}
+      : null;
 
     setIsSubmitting(true);
     try {
@@ -368,10 +393,12 @@ export function SayItPage() {
 
       const created = await submitEntry(parsed.data);
       try {
-        await submitAudio({
-          entry_id: created.id,
-          ...audioAttachment,
-        });
+        if (audioAttachment) {
+          await submitAudio({
+            entry_id: created.id,
+            ...audioAttachment,
+          });
+        }
       } catch (audioError) {
         try {
           await repo.deleteEntry(created.id);
@@ -887,6 +914,36 @@ export function SayItPage() {
                   hintText={t.sayIt.recordHint}
                 />
 
+                <div className="space-y-2">
+                  <p className="text-center text-sm font-medium text-muted-foreground">
+                    {t.sayIt.orWrite}
+                  </p>
+                  <Label
+                    htmlFor="sayit-written"
+                    className="text-base font-semibold text-foreground"
+                  >
+                    {t.sayIt.writeLabel(selectedLanguage?.name)}
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    {t.sayIt.writeHelper}
+                  </p>
+                  <Input
+                    ref={writtenRef}
+                    id="sayit-written"
+                    data-testid="sayit-written-input"
+                    value={writtenAnswer}
+                    onChange={(e) => setWrittenAnswer(e.target.value)}
+                    className="font-target min-h-[54px] text-xl"
+                    placeholder={t.sayIt.writePlaceholder}
+                  />
+                  {selectedLanguage && (
+                    <SpecialCharBar
+                      characters={selectedLanguage.special_chars}
+                      onInsert={handleInsertSpecialChar}
+                    />
+                  )}
+                </div>
+
                 {errorMsg && (
                   <p
                     className="text-sm font-medium text-destructive"
@@ -901,7 +958,9 @@ export function SayItPage() {
                     type="button"
                     size="lg"
                     data-testid="sayit-next-btn"
-                    disabled={isSubmitting || !pendingAudio}
+                    disabled={
+                      isSubmitting || (!pendingAudio && !writtenAnswer.trim())
+                    }
                     onClick={() => void handleNext()}
                     className="min-h-[54px] w-full sm:w-auto text-base font-semibold"
                   >

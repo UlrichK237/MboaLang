@@ -183,8 +183,15 @@ export const fr = {
     titleForLanguage: (languageName?: string) =>
       languageName ? `Dis-le en ${languageName}` : 'Dis-le dans ta langue',
     subtitle:
-      'Écoutez ou lisez le mot en français puis enregistrez comment on le dit dans votre langue. Aucune écriture demandée.',
+      'Lisez le mot en français puis dites-le dans votre langue à voix haute. Vous pouvez aussi l\'écrire si vous préférez.',
     recordHint: 'Appuyez sur le micro et dites-le à voix haute · 30 s max',
+    orWrite: 'ou',
+    writeLabel: (languageName?: string) =>
+      languageName ? `Écrivez-le en ${languageName}` : 'Écrivez-le dans votre langue',
+    writeHelper:
+      'Si vous préférez écrire, ou si vous savez l\'écrire, tapez le mot ici. La voix et l\'écriture sont toutes deux acceptées.',
+    writePlaceholder: 'Écrivez le mot ici…',
+    answerRequired: 'Enregistrez votre voix ou écrivez le mot.',
     nextButton: 'Suivant',
     submittingButton: 'Enregistrement…',
     skipButton: 'Je ne sais pas',

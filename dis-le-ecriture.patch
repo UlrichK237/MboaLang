@@ -1,0 +1,329 @@
+--- a/src/pages/SayItPage.tsx
++++ b/src/pages/SayItPage.tsx
+@@ -7,12 +7,17 @@
+   SkipForward,
+   Sparkles,
+ } from 'lucide-react';
+-import React, {useCallback, useEffect, useMemo, useState} from 'react';
++import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+ import {Link} from 'react-router-dom';
+ import {AudioRecorderPanel} from '@/src/components/AudioRecorderPanel';
+ import {FormLayout} from '@/src/components/layout';
++import {
++  insertCharacterAtCursor,
++  SpecialCharBar,
++} from '@/src/components/SpecialCharBar';
+ import {Button, buttonVariants} from '@/src/components/ui/button';
+ import {Card, CardContent} from '@/src/components/ui/card';
++import {Input} from '@/src/components/ui/input';
+ import {Label} from '@/src/components/ui/label';
+ import {useAuth} from '@/src/hooks/useAuth';
+ import {useOutbox} from '@/src/hooks/useOutbox';
+@@ -70,6 +75,8 @@
+   const [offlineQueuedCount, setOfflineQueuedCount] = useState(0);
+   const [completed, setCompleted] = useState(false);
+ 
++  const [writtenAnswer, setWrittenAnswer] = useState('');
++  const writtenRef = useRef<HTMLInputElement | null>(null);
+   const [pendingAudio, setPendingAudio] =
+     useState<PendingAudioAttachment | null>(null);
+   const [hasUnconsentedClip, setHasUnconsentedClip] = useState(false);
+@@ -255,6 +262,7 @@
+     setCurrentIndex(0);
+     setCompleted(false);
+     setPendingAudio(null);
++    setWrittenAnswer('');
+     setHasUnconsentedClip(false);
+     setAudioResetToken((prev) => prev + 1);
+     setErrorMsg(null);
+@@ -269,6 +277,7 @@
+ 
+   const advanceToNextPrompt = () => {
+     setPendingAudio(null);
++    setWrittenAnswer('');
+     setHasUnconsentedClip(false);
+     setAudioResetToken((prev) => prev + 1);
+     setErrorMsg(null);
+@@ -279,6 +288,21 @@
+     }
+   };
+ 
++  const handleInsertSpecialChar = (char: string) => {
++    const field = writtenRef.current;
++    const {nextValue, nextCursor} = insertCharacterAtCursor(
++      writtenAnswer,
++      char,
++      field?.selectionStart ?? writtenAnswer.length,
++      field?.selectionEnd ?? writtenAnswer.length,
++    );
++    setWrittenAnswer(nextValue);
++    window.requestAnimationFrame(() => {
++      field?.focus();
++      field?.setSelectionRange(nextCursor, nextCursor);
++    });
++  };
++
+   const handleNext = async () => {
+     setErrorMsg(null);
+     if (!isAuthenticated) {
+@@ -290,7 +314,9 @@
+       setErrorMsg(t.contribute.voiceConsentReminder);
+       return;
+     }
+-    if (!pendingAudio) {
++    const writtenWord = normalizeNFC(writtenAnswer.trim());
++    if (!pendingAudio && !writtenWord) {
++      setErrorMsg(t.sayIt.answerRequired);
+       return;
+     }
+ 
+@@ -311,8 +337,8 @@
+ 
+     const rawPayload: CreateEntryInput = {
+       language_id: languageId,
+-      headword: null,
+-      needsTranscription: true,
++      headword: writtenWord || null,
++      needsTranscription: !writtenWord,
+       entry_type: 'word',
+       category_id: currentPrompt.category_id ?? null,
+       prompt_id: currentPrompt.id,
+@@ -336,10 +362,9 @@
+       return;
+     }
+ 
+-    const audioAttachment: PendingAudioAttachment = {
+-      ...pendingAudio,
+-      publish_directly: false,
+-    };
++    const audioAttachment: PendingAudioAttachment | null = pendingAudio
++      ? {...pendingAudio, publish_directly: false}
++      : null;
+ 
+     setIsSubmitting(true);
+     try {
+@@ -368,10 +393,12 @@
+ 
+       const created = await submitEntry(parsed.data);
+       try {
+-        await submitAudio({
+-          entry_id: created.id,
+-          ...audioAttachment,
+-        });
++        if (audioAttachment) {
++          await submitAudio({
++            entry_id: created.id,
++            ...audioAttachment,
++          });
++        }
+       } catch (audioError) {
+         try {
+           await repo.deleteEntry(created.id);
+@@ -887,6 +914,36 @@
+                   hintText={t.sayIt.recordHint}
+                 />
+ 
++                <div className="space-y-2">
++                  <p className="text-center text-sm font-medium text-muted-foreground">
++                    {t.sayIt.orWrite}
++                  </p>
++                  <Label
++                    htmlFor="sayit-written"
++                    className="text-base font-semibold text-foreground"
++                  >
++                    {t.sayIt.writeLabel(selectedLanguage?.name)}
++                  </Label>
++                  <p className="text-sm text-muted-foreground">
++                    {t.sayIt.writeHelper}
++                  </p>
++                  <Input
++                    ref={writtenRef}
++                    id="sayit-written"
++                    data-testid="sayit-written-input"
++                    value={writtenAnswer}
++                    onChange={(e) => setWrittenAnswer(e.target.value)}
++                    className="font-target min-h-[54px] text-xl"
++                    placeholder={t.sayIt.writePlaceholder}
++                  />
++                  {selectedLanguage && (
++                    <SpecialCharBar
++                      characters={selectedLanguage.special_chars}
++                      onInsert={handleInsertSpecialChar}
++                    />
++                  )}
++                </div>
++
+                 {errorMsg && (
+                   <p
+                     className="text-sm font-medium text-destructive"
+@@ -901,7 +958,9 @@
+                     type="button"
+                     size="lg"
+                     data-testid="sayit-next-btn"
+-                    disabled={isSubmitting || !pendingAudio}
++                    disabled={
++                      isSubmitting || (!pendingAudio && !writtenAnswer.trim())
++                    }
+                     onClick={() => void handleNext()}
+                     className="min-h-[54px] w-full sm:w-auto text-base font-semibold"
+                   >
+--- a/src/i18n/fr.ts
++++ b/src/i18n/fr.ts
+@@ -183,8 +183,15 @@
+     titleForLanguage: (languageName?: string) =>
+       languageName ? `Dis-le en ${languageName}` : 'Dis-le dans ta langue',
+     subtitle:
+-      'Écoutez ou lisez le mot en français puis enregistrez comment on le dit dans votre langue. Aucune écriture demandée.',
++      'Lisez le mot en français puis dites-le dans votre langue à voix haute. Vous pouvez aussi l\'écrire si vous préférez.',
+     recordHint: 'Appuyez sur le micro et dites-le à voix haute · 30 s max',
++    orWrite: 'ou',
++    writeLabel: (languageName?: string) =>
++      languageName ? `Écrivez-le en ${languageName}` : 'Écrivez-le dans votre langue',
++    writeHelper:
++      'Si vous préférez écrire, ou si vous savez l\'écrire, tapez le mot ici. La voix et l\'écriture sont toutes deux acceptées.',
++    writePlaceholder: 'Écrivez le mot ici…',
++    answerRequired: 'Enregistrez votre voix ou écrivez le mot.',
+     nextButton: 'Suivant',
+     submittingButton: 'Enregistrement…',
+     skipButton: 'Je ne sais pas',
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -184,8 +184,15 @@
+     titleForLanguage: (languageName?: string) =>
+       languageName ? `Say it in ${languageName}` : 'Say it in your language',
+     subtitle:
+-      'Read the French prompt and record how to say it in your language. No typing required.',
++      'Read the French prompt and say it out loud in your language. You can also write it if you prefer.',
+     recordHint: 'Tap the microphone and say it out loud · 30s max',
++    orWrite: 'or',
++    writeLabel: (languageName?: string) =>
++      languageName ? `Write it in ${languageName}` : 'Write it in your language',
++    writeHelper:
++      'If you prefer writing, or if you know how to write it, type the word here. Voice and writing are both accepted.',
++    writePlaceholder: 'Write the word here…',
++    answerRequired: 'Record your voice or write the word.',
+     nextButton: 'Next',
+     submittingButton: 'Saving…',
+     skipButton: "I don't know",
+--- a/src/pages/__tests__/voice-first-vo4.test.tsx
++++ b/src/pages/__tests__/voice-first-vo4.test.tsx
+@@ -227,7 +227,89 @@
+     expect(stored).toHaveLength(2);
+   });
+ 
+-  it('guide un contributeur sur /dis-le sans aucune saisie texte, passe avec Je ne sais pas et crée une entrée vocale avec Suivant', async () => {
++  it('permet de répondre à une invite par écrit seulement : entrée avec mot écrit, sans audio', async () => {
++    const repo =
++      lexiconModule.getLexiconRepository() as LocalPreviewRepository;
++    repo.setPreviewActor({
++      userId: 'local-preview-user',
++      globalRole: 'admin',
++      displayName: 'Admin',
++    });
++    await repo.importLanguagePrompts('lang-exemple-1', [
++      {
++        language_id: 'lang-exemple-1',
++        text_fr: 'Bonjour tout le monde',
++        text_en: null,
++        category_id: 'cat-exemple-1',
++        position: 1,
++      },
++    ]);
++
++    const createSpy = vi.spyOn(repo, 'createEntry');
++    const attachSpy = vi.spyOn(repo, 'attachAudio');
++
++    await act(async () => {
++      root.render(
++        <I18nProvider>
++          <AuthProvider>
++            <MemoryRouter initialEntries={['/dis-le']}>
++              <RoleHarness role="contributor">
++                <SayItPage />
++              </RoleHarness>
++            </MemoryRouter>
++          </AuthProvider>
++        </I18nProvider>,
++      );
++    });
++    await flushEffects();
++
++    await act(async () => {
++      (
++        container.querySelector(
++          '[data-testid="sayit-start-btn"]',
++        ) as HTMLButtonElement
++      ).click();
++    });
++    await flushEffects();
++
++    const nextBtn = container.querySelector(
++      '[data-testid="sayit-next-btn"]',
++    ) as HTMLButtonElement;
++    // Sans voix ni écriture, on ne peut pas envoyer
++    expect(nextBtn.disabled).toBe(true);
++
++    const input = container.querySelector(
++      '[data-testid="sayit-written-input"]',
++    ) as HTMLInputElement;
++    const setValue = Object.getOwnPropertyDescriptor(
++      HTMLInputElement.prototype,
++      'value',
++    )!.set!;
++    await act(async () => {
++      setValue.call(input, 'mot-saisi-test');
++      input.dispatchEvent(new Event('input', {bubbles: true}));
++    });
++    await flushEffects();
++    expect(nextBtn.disabled).toBe(false);
++
++    await act(async () => {
++      nextBtn.click();
++    });
++    await flushEffects();
++
++    expect(createSpy).toHaveBeenCalledTimes(1);
++    expect(createSpy).toHaveBeenCalledWith(
++      expect.objectContaining({
++        headword: 'mot-saisi-test',
++        needsTranscription: false,
++        status: 'pending',
++        prompt_id: expect.any(String),
++      }),
++    );
++    expect(attachSpy).not.toHaveBeenCalled();
++  });
++
++  it('guide un contributeur sur /dis-le en vocal, passe avec Je ne sais pas et crée une entrée vocale avec Suivant', async () => {
+     const repo =
+       lexiconModule.getLexiconRepository() as LocalPreviewRepository;
+     repo.setPreviewActor({
+@@ -285,12 +367,10 @@
+       container.querySelector('[data-testid="sayit-prompt-fr"]')?.textContent,
+     ).toBe('Bonjour tout le monde');
+ 
+-    // Aucune saisie de texte sur /dis-le
++    // Un seul champ d'écriture (facultatif) est proposé à côté de la voix
+     expect(
+-      container.querySelectorAll(
+-        'input[type="text"], input:not([type]), textarea',
+-      ),
+-    ).toHaveLength(0);
++      container.querySelectorAll('[data-testid="sayit-written-input"]'),
++    ).toHaveLength(1);
+ 
+     // 1. Cliquer "Je ne sais pas" passe à l'invite 2 sans créer d'entrée
+     const skipBtn = container.querySelector(
+@@ -324,12 +404,6 @@
+     });
+     await flushEffects();
+ 
+-    // Toujours aucune saisie de texte même après enregistrement
+-    expect(
+-      container.querySelectorAll(
+-        'input[type="text"], input:not([type]), textarea',
+-      ),
+-    ).toHaveLength(0);
+ 
+     const consentCheckbox = container.querySelector(
+       'input[type="checkbox"]',

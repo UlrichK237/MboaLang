@@ -184,8 +184,15 @@ export const en: Messages = {
     titleForLanguage: (languageName?: string) =>
       languageName ? `Say it in ${languageName}` : 'Say it in your language',
     subtitle:
-      'Read the French prompt and record how to say it in your language. No typing required.',
+      'Read the French prompt and say it out loud in your language. You can also write it if you prefer.',
     recordHint: 'Tap the microphone and say it out loud · 30s max',
+    orWrite: 'or',
+    writeLabel: (languageName?: string) =>
+      languageName ? `Write it in ${languageName}` : 'Write it in your language',
+    writeHelper:
+      'If you prefer writing, or if you know how to write it, type the word here. Voice and writing are both accepted.',
+    writePlaceholder: 'Write the word here…',
+    answerRequired: 'Record your voice or write the word.',
     nextButton: 'Next',
     submittingButton: 'Saving…',
     skipButton: "I don't know",

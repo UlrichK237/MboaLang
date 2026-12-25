@@ -227,7 +227,89 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
     expect(stored).toHaveLength(2);
   });
 
-  it('guide un contributeur sur /dis-le sans aucune saisie texte, passe avec Je ne sais pas et crée une entrée vocale avec Suivant', async () => {
+  it('permet de répondre à une invite par écrit seulement : entrée avec mot écrit, sans audio', async () => {
+    const repo =
+      lexiconModule.getLexiconRepository() as LocalPreviewRepository;
+    repo.setPreviewActor({
+      userId: 'local-preview-user',
+      globalRole: 'admin',
+      displayName: 'Admin',
+    });
+    await repo.importLanguagePrompts('lang-exemple-1', [
+      {
+        language_id: 'lang-exemple-1',
+        text_fr: 'Bonjour tout le monde',
+        text_en: null,
+        category_id: 'cat-exemple-1',
+        position: 1,
+      },
+    ]);
+
+    const createSpy = vi.spyOn(repo, 'createEntry');
+    const attachSpy = vi.spyOn(repo, 'attachAudio');
+
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/dis-le']}>
+              <RoleHarness role="contributor">
+                <SayItPage />
+              </RoleHarness>
+            </MemoryRouter>
+          </AuthProvider>
+        </I18nProvider>,
+      );
+    });
+    await flushEffects();
+
+    await act(async () => {
+      (
+        container.querySelector(
+          '[data-testid="sayit-start-btn"]',
+        ) as HTMLButtonElement
+      ).click();
+    });
+    await flushEffects();
+
+    const nextBtn = container.querySelector(
+      '[data-testid="sayit-next-btn"]',
+    ) as HTMLButtonElement;
+    // Sans voix ni écriture, on ne peut pas envoyer
+    expect(nextBtn.disabled).toBe(true);
+
+    const input = container.querySelector(
+      '[data-testid="sayit-written-input"]',
+    ) as HTMLInputElement;
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    await act(async () => {
+      setValue.call(input, 'mot-saisi-test');
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+    await flushEffects();
+    expect(nextBtn.disabled).toBe(false);
+
+    await act(async () => {
+      nextBtn.click();
+    });
+    await flushEffects();
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headword: 'mot-saisi-test',
+        needsTranscription: false,
+        status: 'pending',
+        prompt_id: expect.any(String),
+      }),
+    );
+    expect(attachSpy).not.toHaveBeenCalled();
+  });
+
+  it('guide un contributeur sur /dis-le en vocal, passe avec Je ne sais pas et crée une entrée vocale avec Suivant', async () => {
     const repo =
       lexiconModule.getLexiconRepository() as LocalPreviewRepository;
     repo.setPreviewActor({
@@ -285,12 +367,10 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
       container.querySelector('[data-testid="sayit-prompt-fr"]')?.textContent,
     ).toBe('Bonjour tout le monde');
 
-    // Aucune saisie de texte sur /dis-le
+    // Un seul champ d'écriture (facultatif) est proposé à côté de la voix
     expect(
-      container.querySelectorAll(
-        'input[type="text"], input:not([type]), textarea',
-      ),
-    ).toHaveLength(0);
+      container.querySelectorAll('[data-testid="sayit-written-input"]'),
+    ).toHaveLength(1);
 
     // 1. Cliquer "Je ne sais pas" passe à l'invite 2 sans créer d'entrée
     const skipBtn = container.querySelector(
@@ -324,12 +404,6 @@ describe('Jalon VO4 · Mode guidé « Dis-le en [langue] » et import CSV des in
     });
     await flushEffects();
 
-    // Toujours aucune saisie de texte même après enregistrement
-    expect(
-      container.querySelectorAll(
-        'input[type="text"], input:not([type]), textarea',
-      ),
-    ).toHaveLength(0);
 
     const consentCheckbox = container.querySelector(
       'input[type="checkbox"]',
