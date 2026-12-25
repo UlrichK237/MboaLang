@@ -11,7 +11,7 @@ export interface SayItThemeSummary {
   answerCount: number;
   progressPercent: number;
   completed: boolean;
-  /** Prompts remaining for this user, sorted by fewest answers then position. */
+  /** Prompts that nobody has answered yet and that this user has not skipped, by position. */
   remainingPrompts: LanguagePrompt[];
 }
 
@@ -137,7 +137,11 @@ export function buildThemeSummaries(options: {
     const totalPrompts = themePrompts.length;
     const remainingPrompts = sortPromptsByNeed(
       themePrompts.filter(
-        (p) => !answeredIds.has(p.id) && !skippedIds.has(p.id),
+        (p) =>
+          !answeredIds.has(p.id) &&
+          !skippedIds.has(p.id) &&
+          // Déjà traitée par quelqu'un (Dis-le, Contribuer, Saisie rapide ou import en masse) : on ne la repose pas
+          (answerCounts[p.id] ?? 0) === 0,
       ),
       answerCounts,
     );

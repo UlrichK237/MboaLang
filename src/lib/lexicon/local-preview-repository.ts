@@ -1,3 +1,4 @@
+import {normalizePromptLabel} from './prompt-matching';
 import type {
   LexiconRepository,
   ModerateAudioInput,
@@ -543,14 +544,37 @@ export class LocalPreviewRepository implements LexiconRepository {
   async listPromptAnswerCounts(
     languageId: string,
   ): Promise<Record<string, number>> {
+    // Une entrée répond à une invite si elle y est rattachée (Dis-le) OU si sa traduction française
+    // correspond au texte de l'invite (Contribuer, Saisie rapide, import en masse). Les rejets ne comptent pas.
+    const promptIdsByLabel = new Map<string, string[]>();
+    for (const prompt of this.prompts) {
+      if (prompt.language_id !== languageId) continue;
+      const label = normalizePromptLabel(prompt.text_fr);
+      if (!label) continue;
+      promptIdsByLabel.set(label, [
+        ...(promptIdsByLabel.get(label) ?? []),
+        prompt.id,
+      ]);
+    }
     const counts: Record<string, number> = {};
     for (const entry of this.entries) {
-      if (
-        entry.language_id === languageId &&
-        entry.prompt_id &&
-        entry.status !== 'rejected'
-      ) {
-        counts[entry.prompt_id] = (counts[entry.prompt_id] ?? 0) + 1;
+      if (entry.language_id !== languageId || entry.status === 'rejected') {
+        continue;
+      }
+      const matched = new Set<string>();
+      if (entry.prompt_id) matched.add(entry.prompt_id);
+      for (const sense of entry.senses) {
+        for (const translation of sense.translations) {
+          if (translation.lang_code !== 'fr') continue;
+          for (const promptId of promptIdsByLabel.get(
+            normalizePromptLabel(translation.text),
+          ) ?? []) {
+            matched.add(promptId);
+          }
+        }
+      }
+      for (const promptId of matched) {
+        counts[promptId] = (counts[promptId] ?? 0) + 1;
       }
     }
     return counts;
